@@ -141,24 +141,30 @@ function parseDate(s){return new Date(s+'T12:00:00')}
 function weekStart(d){let x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
 const GARMIN_WORKER='https://the-long-game-strava.r9vtr9t4nn.workers.dev';
 const GARMIN_PASSCODE_KEY='longgame-garmin-app-passcode';
-let garminPasscode=localStorage.getItem(GARMIN_PASSCODE_KEY)||'';
+const GARMIN_DB_NAME='long-game-private-settings';
+let garminPasscode='';
+function openGarminDB(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('IndexedDB unavailable'));return;}const request=indexedDB.open(GARMIN_DB_NAME,1);request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('secrets'))request.result.createObjectStore('secrets');};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
+async function readGarminPasscode(){try{const db=await openGarminDB();const value=await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readonly'),req=tx.objectStore('secrets').get('passcode');req.onsuccess=()=>resolve(req.result||'');req.onerror=()=>reject(req.error);});db.close();if(value)return value;}catch(e){}try{return localStorage.getItem(GARMIN_PASSCODE_KEY)||'';}catch(e){return '';}}
+async function storeGarminPasscode(value){let stored=false;try{const db=await openGarminDB();await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readwrite');tx.objectStore('secrets').put(value,'passcode');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();stored=true;}catch(e){}try{localStorage.setItem(GARMIN_PASSCODE_KEY,value);stored=true;}catch(e){}if(!stored)throw new Error('This browser could not save the passcode. Check its site storage settings.');}
+async function clearGarminPasscode(){try{const db=await openGarminDB();await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readwrite');tx.objectStore('secrets').delete('passcode');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(e){}try{localStorage.removeItem(GARMIN_PASSCODE_KEY);}catch(e){}}
 function garminHeaders(){return {authorization:'Bearer '+garminPasscode,'content-type':'application/json'};}
-function renderGarmin(){
- garminPasscode=localStorage.getItem(GARMIN_PASSCODE_KEY)||garminPasscode;
+async function renderGarmin(){
+ const saved=await readGarminPasscode();if(saved)garminPasscode=saved;
  const input=document.getElementById('garminPasscode');
  if(input && !input.value) input.value=garminPasscode;
- document.getElementById('garminStatus').textContent=garminPasscode?'Passcode saved on this device. Garmin is ready to sync.':'Enter the app passcode configured in your Cloudflare Worker.';
+ document.getElementById('garminStatus').textContent=garminPasscode?'Passcode remembered on this device. Garmin is ready to sync.':'Enter the app passcode configured in your Cloudflare Worker.';
  document.getElementById('garminSync').style.display=garminPasscode?'inline-flex':'none';
  document.getElementById('garminForgetPasscode').style.display=garminPasscode?'inline-flex':'none';
 }
-document.getElementById('garminSavePasscode').onclick=()=>{
+document.getElementById('garminSavePasscode').onclick=async()=>{
  const value=document.getElementById('garminPasscode').value.trim();
  if(value.length<12){toast('Use the passcode you set in Cloudflare (at least 12 characters)');return;}
- garminPasscode=value;localStorage.setItem(GARMIN_PASSCODE_KEY,value);renderGarmin();toast('App passcode saved on this device');
+ try{await storeGarminPasscode(value);garminPasscode=value;await renderGarmin();toast('Passcode saved on this device — it should be remembered after refresh');}
+ catch(e){toast(e.message);}
 };
-document.getElementById('garminForgetPasscode').onclick=()=>{
+document.getElementById('garminForgetPasscode').onclick=async()=>{
  if(!confirm('Forget the app passcode on this device? Imported activities will remain saved.'))return;
- garminPasscode='';localStorage.removeItem(GARMIN_PASSCODE_KEY);document.getElementById('garminPasscode').value='';renderGarmin();document.getElementById('garminLastSync').textContent='Passcode forgotten on this device. Imported activities remain saved.';toast('Passcode forgotten');
+ garminPasscode='';await clearGarminPasscode();document.getElementById('garminPasscode').value='';await renderGarmin();document.getElementById('garminLastSync').textContent='Passcode forgotten on this device. Imported activities remain saved.';toast('Passcode forgotten');
 };
 async function syncGarmin(){
  if(!garminPasscode){toast('Enter and save your app passcode first');return;}
