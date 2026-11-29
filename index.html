@@ -361,8 +361,8 @@ function renderWeeklyRhythm(start){
  for(let i=0;i<7;i++){
   const date=new Date(start);date.setDate(date.getDate()+i);
   const iso=dateISO(date),plan=plannedForDay(iso),extras=data.plans.filter(p=>p.date===iso);
-  html+='<div class="logitem"><div><strong>'+days[i]+' · '+esc(plan.title)+'</strong><div class="small" style="white-space:pre-line">'+esc(plan.detail||'')+'</div>'+
-   (plan.distance&&plan.distance!=='—'?'<div class="small">Planned distance: '+esc(plan.distance)+'</div>':'')+
+  const distance=plan.kind==='Run'&&plan.distance&&plan.distance!=='—'?' · '+plan.distance:'';
+  html+='<div class="logitem"><div><strong>'+days[i]+' · '+esc(plan.title)+esc(distance)+'</strong><div class="small" style="white-space:pre-line">'+esc(plan.detail||'')+'</div>'+
    extras.map(p=>'<div class="small">Additional: '+esc(p.title)+' · '+esc(p.kind||'Session')+'</div>').join('')+'</div></div>';
  }
  container.innerHTML=html;
