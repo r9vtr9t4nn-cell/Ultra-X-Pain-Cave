@@ -7,7 +7,7 @@ function response(data, status = 200) {
     "content-type":"application/json; charset=utf-8",
     "access-control-allow-origin":APP_ORIGIN,
     "access-control-allow-headers":"authorization, content-type",
-    "access-control-allow-methods":"GET, POST, OPTIONS",
+    "access-control-allow-methods":"GET, POST, PUT, OPTIONS",
     "vary":"Origin", "cache-control":"no-store"
   }});
 }
@@ -323,7 +323,7 @@ export default {
     }});
     if(origin && origin!==APP_ORIGIN) return response({error:"Origin not allowed"},403);
     if(url.pathname==="/health" && request.method==="GET") return response({ok:true,service:"The Long Game Garmin connector"});
-    if(url.pathname.startsWith("/api/auth/") || url.pathname==="/api/state") {
+    if(url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/account/garmin/") || url.pathname==="/api/state") {
       try { return await authRoute(request,env,url); }
       catch(error) { console.error("Account service error",error); return response({error:"Account service error. Check the Worker logs."},500); }
     }
