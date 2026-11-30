@@ -198,7 +198,7 @@ async function authRoute(request, env, url) {
     const displayName=String(body.displayName||"").trim();
     const password=String(body.password||"");
     const inviteCode=String(body.inviteCode||"");
-    if(!email || email.length>254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return response({error:"Enter a valid email address."},400);
+    if(!email || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return response({error:"Enter a valid email address."},400);
     if(!displayName || displayName.length>80) return response({error:"Enter a display name (maximum 80 characters)."},400);
     if(password.length<12 || password.length>128) return response({error:"Password must be 12–128 characters."},400);
     if(!(await safeEqual(inviteCode,env.LONGGAME_INVITE_CODE))) return response({error:"Invite code is incorrect."},403);
