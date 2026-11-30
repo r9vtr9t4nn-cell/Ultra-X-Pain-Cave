@@ -244,45 +244,32 @@ async function storeGarminPasscode(value){let stored=false;try{const db=await op
 async function clearGarminPasscode(){try{const db=await openGarminDB();await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readwrite');tx.objectStore('secrets').delete('passcode');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(e){}try{localStorage.removeItem(GARMIN_PASSCODE_KEY);}catch(e){}}
 function garminHeaders(){return {authorization:'Bearer '+garminPasscode,'content-type':'application/json'};}
 async function renderGarmin(){
- const saved=await readGarminPasscode();if(saved)garminPasscode=saved;
- const input=document.getElementById('garminPasscode');
- if(input && !input.value) input.value=garminPasscode;
- document.getElementById('garminStatus').textContent=garminPasscode?'Passcode remembered on this device. Garmin is ready to sync.':'Enter the app passcode configured in your Cloudflare Worker.';
- document.getElementById('garminSync').style.display=garminPasscode?'inline-flex':'none';
- document.getElementById('garminForgetPasscode').style.display=garminPasscode?'inline-flex':'none';
+ const status=await accountApi('account/garmin/status'),connected=!!status.connected;
+ document.getElementById('garminStatus').textContent=connected?'Garmin securely connected to this account.':'Connect your own Garmin Personal API key. It will be encrypted and stored against this account.';
+ document.getElementById('garminSync').style.display=connected?'inline-flex':'none';
+ document.getElementById('garminForgetPasscode').style.display=connected?'inline-flex':'none';
+ document.getElementById('garminSavePasscode').textContent=connected?'Replace Garmin key':'Connect Garmin';
+ document.getElementById('garminPasscode').placeholder='Paste your Garmin Personal API key';
 }
-document.getElementById('saveGarminWorkerUrl').onclick=async()=>{
- const field=document.getElementById('garminWorkerUrl'),status=document.getElementById('garminWorkerUrlStatus');
- try{
-  const parsed=new URL(field.value.trim());
-  if(parsed.protocol!=='https:'||!parsed.hostname.endsWith('.workers.dev'))throw new Error('Enter your HTTPS Cloudflare Workers address ending in .workers.dev.');
-  GARMIN_WORKER=parsed.origin;
-  localStorage.setItem(GARMIN_WORKER_KEY,GARMIN_WORKER);
-  status.textContent='Private connector address saved on this device.';
-  await renderGarmin();
-  toast('Garmin connector saved');
- }catch(e){status.textContent=e.message||'Could not save connector address.'}
-};
+document.getElementById('saveGarminWorkerUrl').onclick=()=>{document.getElementById('garminWorkerUrlStatus').textContent='The secure account connector is configured automatically.'};
 document.getElementById('garminSavePasscode').onclick=async()=>{
  const value=document.getElementById('garminPasscode').value.trim();
- if(value.length<12){toast('Use the passcode you set in Cloudflare (at least 12 characters)');return;}
- try{await storeGarminPasscode(value);garminPasscode=value;await renderGarmin();toast('Passcode saved on this device — it should be remembered after refresh');}
- catch(e){toast(e.message);}
+ if(value.length<20){toast('Enter your Garmin Personal API key');return;}
+ const button=document.getElementById('garminSavePasscode');button.disabled=true;
+ try{await accountApi('account/garmin/connect','POST',{apiKey:value});document.getElementById('garminPasscode').value='';await renderGarmin();toast('Garmin connected securely to this account');}
+ catch(e){toast('Garmin connection failed: '+e.message);}finally{button.disabled=false;}
 };
 document.getElementById('garminForgetPasscode').onclick=async()=>{
- if(!confirm('Forget the app passcode on this device? Imported activities will remain saved.'))return;
- garminPasscode='';await clearGarminPasscode();document.getElementById('garminPasscode').value='';await renderGarmin();document.getElementById('garminLastSync').textContent='Passcode forgotten on this device. Imported activities remain saved.';toast('Passcode forgotten');
+ if(!confirm('Disconnect Garmin from this account? Imported activities already saved in your training log will remain.'))return;
+ try{await accountApi('account/garmin/disconnect','POST',{});await renderGarmin();document.getElementById('garminLastSync').textContent='Garmin disconnected from this account.';toast('Garmin disconnected');}
+ catch(e){toast('Could not disconnect Garmin: '+e.message);}
 };
 async function syncGarmin(){
- if(!garminPasscode){toast('Enter and save your app passcode first');return;}
+ if(!accountToken){toast('Please sign in first');return;}
  const button=document.getElementById('garminSync');button.disabled=true;button.textContent='Syncing…';
  try{
-  const syncResponse=await fetch(GARMIN_WORKER+'/api/sync',{method:'POST',headers:garminHeaders()});
-  const syncResult=await syncResponse.json();
-  if(!syncResponse.ok)throw new Error(syncResult.error||'Garmin sync failed');
-  const response=await fetch(GARMIN_WORKER+'/api/activities',{headers:garminHeaders()});
-  const result=await response.json();
-  if(!response.ok)throw new Error(result.error||'Could not retrieve Garmin activities');
+  const syncResult=await accountApi('account/garmin/sync','POST',{});
+  const result=await accountApi('account/garmin/activities');
   const typeLabels={running:'Run',trail_running:'Trail run',treadmill_running:'Treadmill run',cycling:'Ride',mountain_biking:'Mountain bike ride',walking:'Walk',hiking:'Hike',strength_training:'Gym',fitness_equipment:'Gym',yoga:'Yoga',swimming:'Swim',indoor_cardio:'Indoor cardio',other:'Activity'};
   const imported=[];
   for(const a of (result.activities||[])){
@@ -610,12 +597,10 @@ function renderGarminRecovery(){
 }
 async function syncGarminRecovery(){
  const button=document.getElementById('refreshGarminRecovery'),status=document.getElementById('garminRecoveryStatus');
- if(!garminPasscode){status.textContent='Save your Garmin app passcode in Settings first.';return;}
+ if(!accountToken){status.textContent='Please sign in first.';return;}
  button.disabled=true;button.textContent='Loading…';status.textContent='Requesting sleep, HRV and daily summary data from Garmin…';
  try{
-  const res=await fetch(GARMIN_WORKER+'/api/recovery?days=14',{headers:garminHeaders()});
-  const result=await res.json();
-  if(!res.ok)throw new Error(result.error||'Garmin recovery request failed');
+  const result=await accountApi('account/garmin/recovery?days=14');
   data.garminRecovery={...result,fetchedAt:new Date().toISOString()};
   save();renderGarminRecovery();renderRecoveryInsights();renderAdaptiveTraining();
  }catch(e){status.textContent='Recovery refresh failed: '+e.message;}
@@ -697,7 +682,7 @@ document.addEventListener('click',e=>{let b=e.target.closest('[data-delplan]');i
 document.getElementById('checkForm').onsubmit=e=>{e.preventDefault();let v=id=>document.getElementById(id).value;data.checks.unshift({date:dateISO(new Date()),energy:v('cEnergy'),soreness:v('cSoreness'),pain:v('cPain'),notes:v('cNotes')});save();render();toast('Check-in saved')};
 
 
-const profileFields=['Age','Weight','Location','Days','Goal','Longest','History','Life'],profileKeys=['age','weight','location','days','goal','longest','history','life'];async function persistAthleteProfile(){try{const db=await openGarminDB();await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readwrite');tx.objectStore('secrets').put(data.profile,'athlete-profile');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){}try{localStorage.setItem('longgame-athlete-profile',JSON.stringify(data.profile))}catch(e){}}function captureAthleteProfile(){profileFields.forEach((id,i)=>data.profile[profileKeys[i]]=document.getElementById('p'+id).value);save();persistAthleteProfile()}document.getElementById('profileForm').addEventListener('input',captureAthleteProfile);document.getElementById('profileForm').onsubmit=e=>{e.preventDefault();captureAthleteProfile();toast('Athlete profile saved on this device')};
+const profileFields=['Age','Weight','Location','Days','Goal','Longest','History','Life'],profileKeys=['age','weight','location','days','goal','longest','history','life'];async function persistAthleteProfile(){}function captureAthleteProfile(){profileFields.forEach((id,i)=>data.profile[profileKeys[i]]=document.getElementById('p'+id).value);save()}document.getElementById('profileForm').addEventListener('input',captureAthleteProfile);document.getElementById('profileForm').onsubmit=e=>{e.preventDefault();captureAthleteProfile();toast('Athlete profile saved on this device')};
 function fillProfile(){let p=data.profile;['Age','Weight','Location','Days','Goal','Longest','History','Life'].forEach((id,i)=>{let k=['age','weight','location','days','goal','longest','history','life'][i];document.getElementById('p'+id).value=p[k]||''})}
 document.getElementById('exportBackup').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='the-long-game-backup-'+dateISO(new Date())+'.json';a.click();URL.revokeObjectURL(a.href);toast('Backup exported')};
 document.getElementById('importBackup').onclick=()=>document.getElementById('backupFile').click();
@@ -709,17 +694,12 @@ document.getElementById('importCsv').onclick=()=>document.getElementById('csvFil
 function parseCSV(t){let rows=[],row=[],s='',q=false;for(let i=0;i<t.length;i++){let c=t[i];if(c==='"'&&q&&t[i+1]==='"'){s+='"';i++}else if(c==='"')q=!q;else if(c===','&&!q){row.push(s);s=''}else if((c==='\n'||c==='\r')&&!q){if(c==='\r'&&t[i+1]==='\n')i++;row.push(s);if(row.some(x=>x.trim()))rows.push(row);row=[];s=''}else s+=c}row.push(s);if(row.some(x=>x.trim()))rows.push(row);return rows}
 function findCol(h,terms){return h.findIndex(x=>terms.some(t=>x.toLowerCase().includes(t)))}
 document.getElementById('csvFile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let rows=parseCSV(await f.text()),h=rows.shift().map(x=>x.trim());let di=findCol(h,['date','activity date','start time']),ti=findCol(h,['activity type','type','sport']),dist=findCol(h,['distance']),dur=findCol(h,['time','duration']),hr=findCol(h,['average heart rate','avg hr']),name=findCol(h,['activity name','title','name']);if(di<0||dist<0)throw Error('Could not identify date and distance columns');let added=0;for(let r of rows){let raw=r[di]||'',d=new Date(raw);if(isNaN(d))continue;let km=Number((r[dist]||'').replace(',','.'));if(!isFinite(km))continue;if(km>500)km=km/1000;data.activities.push({id:crypto.randomUUID(),date:dateISO(d),type:(ti>=0?r[ti]:'Run')||'Run',distance:km,duration:dur>=0?r[dur]:'',hr:hr>=0?r[hr]:'',notes:name>=0?r[name]:'Imported CSV'});added++}save();render();document.getElementById('importStatus').textContent=added+' activities imported. Check units and dates against your original export.';toast('CSV import complete')}catch(err){document.getElementById('importStatus').textContent='Import issue: '+err.message+'. Try a Garmin or Strava activity CSV.'}e.target.value=''};
-const INTERVALS_KEY_ID='intervals-api-key';
-const INTERVALS_KEY_FALLBACK='longgame-intervals-api-key';
-async function saveIntervalsSecret(value){let saved=false;try{const db=await openGarminDB();await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readwrite');tx.objectStore('secrets').put(value,INTERVALS_KEY_ID);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close();saved=true}catch(e){}try{localStorage.setItem(INTERVALS_KEY_FALLBACK,value);saved=true}catch(e){}if(!saved)throw new Error('This browser could not save the API key. Check Safari site storage settings.')}
-async function readIntervalsSecret(){try{const db=await openGarminDB();const v=await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readonly'),q=tx.objectStore('secrets').get(INTERVALS_KEY_ID);q.onsuccess=()=>resolve(q.result||'');q.onerror=()=>reject(q.error)});db.close();if(v)return v}catch(e){}try{return localStorage.getItem(INTERVALS_KEY_FALLBACK)||''}catch(e){return ''}}
-async function clearIntervalsSecret(){try{const db=await openGarminDB();await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readwrite');tx.objectStore('secrets').delete(INTERVALS_KEY_ID);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){}try{localStorage.removeItem(INTERVALS_KEY_FALLBACK)}catch(e){}}
-async function intervalsRequest(path,opts={}){const key=await readIntervalsSecret();if(!key)throw Error('Save your API key first.');const res=await fetch('https://intervals.icu/api/v1'+path,{...opts,headers:{Authorization:'Basic '+btoa('API_KEY:'+key),'Content-Type':'application/json',...(opts.headers||{})}});if(!res.ok)throw Error('Intervals.icu returned '+res.status+' '+res.statusText);return res.status===204?null:res.json()}
+async function intervalsRequest(path,opts={}){const method=opts.method||'GET';const query='account/intervals/request?path='+encodeURIComponent(path);const body=opts.body?JSON.parse(opts.body):null;return accountApi(query,method,body)}
 function intervalsWorkoutText(day,km,detail){const d=detail.toLowerCase();if(day==='Tue'||day==='Fri'||d.includes('easy recovery')||d.includes('easy aerobic'))return '- '+km+'km 113-150bpm';if(d.includes('strides')){const n=(detail.match(/(\d+)\s*[×x]/i)||[])[1]||'6';const sec=(detail.match(/[×x]\s*(\d+)\s*sec/i)||[])[1]||'20';const easy=Math.max(1,Math.round(km*0.7)),work=Math.max(1,km-easy);return '- '+easy+'km 113-150bpm\n\n'+n+'x\n- '+sec+'s 162-176bpm\n- 60s 113-134bpm\n\n- '+work+'km 113-150bpm'}if(d.includes('uphill')){const n=(detail.match(/(\d+)\s*[×x]/i)||[])[1]||'6';const sec=(detail.match(/[×x]\s*(\d+)\s*sec/i)||[])[1]||'60';const easy=Math.max(1,Math.round(km*0.65)),work=Math.max(1,km-easy);return '- '+easy+'km 113-150bpm\n\n'+n+'x\n- '+sec+'s 149-176bpm\n- 90s 113-134bpm\n\n- '+work+'km 113-150bpm'}if(d.includes('threshold'))return '- '+Math.max(1,Math.round(km*0.25))+'km 113-150bpm\n\n- '+Math.max(1,Math.round(km*0.5))+'km 162-176bpm\n\n- '+Math.max(1,km-Math.max(1,Math.round(km*0.75)))+'km 113-150bpm';if(d.includes('steady'))return '- '+Math.max(1,Math.round(km*0.25))+'km 113-150bpm\n\n- '+Math.max(1,Math.round(km*0.5))+'km 149-162bpm\n\n- '+Math.max(1,km-Math.max(1,Math.round(km*0.75)))+'km 113-150bpm';return '- '+km+'km 113-150bpm'}
 function buildIntervalsEvents(){const weeks=[...document.querySelectorAll('#plan .progression-carousel details')],out=[];const start=parseDate(PROGRAM_START),days={Tue:1,Wed:2,Fri:4,Sun:6};weeks.forEach((week,wi)=>{const html=week.querySelector('.small[style*="padding"]')?.innerHTML||'';const lines=html.replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').split('\n');lines.forEach(line=>{const m=line.match(/^\s*(Tue|Wed|Fri|Sun)\s*·\s*(\d+(?:\.\d+)?)\s*km:\s*(.*)$/i);if(!m)return;const date=new Date(start);date.setDate(date.getDate()+wi*7+days[m[1]]);const iso=dateISO(date),km=Number(m[2]),detail=m[3].trim();out.push({category:'WORKOUT',start_date_local:iso+'T00:00:00',type:'Run',name:'W'+String(wi+1).padStart(2,'0')+' '+m[1]+' · '+m[2]+' km',description:detail+'\n\n'+intervalsWorkoutText(m[1],km,detail),external_id:'the-long-game-ultrax-'+iso+'-'+m[1].toLowerCase()})})});return out}
-document.getElementById('saveIntervalsKey').onclick=async()=>{try{const k=document.getElementById('intervalsKey').value.trim();if(!k)throw Error('Paste your API key first.');await saveIntervalsSecret(k);document.getElementById('intervalsKey').value='';document.getElementById('intervalsStatus').textContent='Key saved securely in this browser. You should not need to enter it again on this device.';document.getElementById('intervalsKeySaved').textContent='✓ Key saved — no need to re-enter';toast('Intervals.icu key saved')}catch(e){document.getElementById('intervalsStatus').textContent=e.message}};
-(async()=>{if(await readIntervalsSecret())document.getElementById('intervalsStatus').textContent='API key remembered on this device. Tap Test connection; you should not need to enter it again.'})();
-document.getElementById('forgetIntervalsKey').onclick=async()=>{await clearIntervalsSecret();document.getElementById('uploadIntervals').disabled=true;document.getElementById('intervalsStatus').textContent='Saved API key forgotten on this device.';document.getElementById('intervalsKeySaved').textContent='Key not saved yet'};
+document.getElementById('saveIntervalsKey').onclick=async()=>{try{const k=document.getElementById('intervalsKey').value.trim();if(!k)throw Error('Paste your API key first.');await accountApi('account/intervals/connect','POST',{apiKey:k,athleteId:'0'});document.getElementById('intervalsKey').value='';document.getElementById('intervalsStatus').textContent='Intervals.icu key encrypted and saved to this account.';document.getElementById('intervalsKeySaved').textContent='✓ Connected to this account';toast('Intervals.icu connected securely')}catch(e){document.getElementById('intervalsStatus').textContent=e.message}};
+(async()=>{try{const v=await accountApi('account/intervals/status');if(v.connected){document.getElementById('intervalsStatus').textContent='Intervals.icu connected securely to this account.';document.getElementById('intervalsKeySaved').textContent='✓ Connected to this account';}}catch(e){}})();
+document.getElementById('forgetIntervalsKey').onclick=async()=>{await accountApi('account/intervals/disconnect','POST',{});document.getElementById('uploadIntervals').disabled=true;document.getElementById('uploadFullIntervals').disabled=true;document.getElementById('intervalsStatus').textContent='Intervals.icu disconnected from this account.';document.getElementById('intervalsKeySaved').textContent='Not connected'};
 document.getElementById('testIntervals').onclick=async()=>{const el=document.getElementById('intervalsStatus');el.textContent='Testing API access…';try{await intervalsRequest('/athlete/0/events?oldest=2026-11-30&newest=2027-05-02');el.textContent='Connection successful. Your API key can read your calendar.';document.getElementById('uploadIntervals').disabled=false;document.getElementById('uploadFullIntervals').disabled=false}catch(e){el.textContent='Connection test failed: '+e.message+'. If this is a network/CORS error, we will need a secure proxy.'}};
 document.getElementById('uploadFullIntervals').onclick=async()=>{const el=document.getElementById('intervalsStatus'),btn=document.getElementById('uploadFullIntervals'),planned=buildIntervalsEvents();if(!planned.length){el.textContent='No running sessions found. Use Preview plan to check that the 22-week plan is loading.';return}if(!confirm('Sync '+planned.length+' running sessions to Intervals.icu? Matching Long Game sessions will be updated, missing sessions created, and the temporary API PARSE TEST removed. Other calendar entries will be left alone. HR targets will use your Garmin zone boundaries: Z1 113-134, Z2 134-149, Z3 149-162, Z4 162-176, Z5 176-189 bpm.'))return;btn.disabled=true;let created=0,updated=0,skipped=0,removed=0;try{el.textContent='Reading your Intervals.icu calendar…';const existing=await intervalsRequest('/athlete/0/events?oldest=2026-11-30&newest=2027-05-02');if(!Array.isArray(existing))throw Error('Could not read the calendar. No sessions were changed.');const test=existing.find(e=>e.external_id==='the-long-game-ultrax-api-parse-test-v1');if(test){const del=await intervalsRequest('/athlete/0/events/bulk-delete',{method:'PUT',body:JSON.stringify([{external_id:'the-long-game-ultrax-api-parse-test-v1'}])});removed=Number(del?.deleted||del?.count||0)}const toCreate=[];for(const event of planned){const date=event.start_date_local.slice(0,10);const match=existing.find(e=>e.id&&e.category==='WORKOUT'&&e.start_date_local?.slice(0,10)===date&&(e.external_id===event.external_id||e.name===event.name));if(match){await intervalsRequest('/athlete/0/events/'+match.id,{method:'PUT',body:JSON.stringify(event)});updated++}else toCreate.push(event)}if(toCreate.length){const result=await intervalsRequest('/athlete/0/events/bulk',{method:'POST',body:JSON.stringify(toCreate)});if(!Array.isArray(result))throw Error('Bulk upload response was not confirmed.');created=result.length;if(created!==toCreate.length)throw Error('Intervals.icu confirmed '+created+' of '+toCreate.length+' new sessions. Check your calendar before retrying.')}el.textContent='PLAN SYNC COMPLETE: '+planned.length+' planned sessions processed; '+created+' created, '+updated+' matching entries updated, '+skipped+' skipped, temporary test removed if present. HR targets use your Garmin zone boundaries. Check Intervals.icu, then Garmin Connect and sync your watch.';toast('Ultra X plan synced to Intervals.icu')}catch(e){el.textContent='Plan sync stopped: '+e.message+' '+created+' created and '+updated+' updated before the stop. Check your calendar before retrying.'}finally{btn.disabled=false}};
 document.getElementById('previewIntervals').onclick=()=>{const e=buildIntervalsEvents();document.getElementById('intervalsPreview').textContent=e.length+' running sessions found: '+(e[0]?.start_date_local.slice(0,10)||'')+' to '+(e.at(-1)?.start_date_local.slice(0,10)||'')+'. Gym sessions are excluded. Nothing uploaded.'};
