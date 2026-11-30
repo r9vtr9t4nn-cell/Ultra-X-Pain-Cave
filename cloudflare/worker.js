@@ -80,13 +80,14 @@ async function getRecovery(env, days) {
   start.setUTCDate(start.getUTCDate() - (days - 1));
   const iso = d => d.toISOString().slice(0,10);
   const from = iso(start), to = iso(end);
+  const dates = Array.from({length:days},(_,i)=>{const d=new Date(start);d.setUTCDate(d.getUTCDate()+i);return iso(d);});
   const results = await Promise.allSettled([
     garminJson(token, "/sleep-service/sleep/dailySleepSummariesByDate?startDate="+from+"&endDate="+to),
     garminJson(token, "/hrv-service/hrv/daily/"+from+"/"+to),
     garminJson(token, "/usersummary-service/v2/dailysummaries?startDate="+from+"&endDate="+to),
-    garminJson(token, "/wellness-service/wellness/daily?startDate="+from+"&endDate="+to)
+    Promise.all(dates.map(async date=>{const value=await garminJson(token,"/wellness-service/wellness/dailyHeartRate?date="+date);return {calendarDate:date,...(value||{})};}))
   ]);
-  const names = ["sleep","hrv","dailySummaries","wellness"];
+  const names = ["sleep","hrv","dailySummaries","heartRates"];
   const output = {ok:true,fromDate:from,toDate:to,daysRequested:days};
   const errors = [];
   results.forEach((r,i) => {
