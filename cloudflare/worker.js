@@ -83,9 +83,10 @@ async function getRecovery(env, days) {
   const results = await Promise.allSettled([
     garminJson(token, "/sleep-service/sleep/dailySleepSummariesByDate?startDate="+from+"&endDate="+to),
     garminJson(token, "/hrv-service/hrv/daily/"+from+"/"+to),
-    garminJson(token, "/usersummary-service/v2/dailysummaries?startDate="+from+"&endDate="+to)
+    garminJson(token, "/usersummary-service/v2/dailysummaries?startDate="+from+"&endDate="+to),
+    garminJson(token, "/wellness-service/wellness/daily?startDate="+from+"&endDate="+to)
   ]);
-  const names = ["sleep","hrv","dailySummaries"];
+  const names = ["sleep","hrv","dailySummaries","wellness"];
   const output = {ok:true,fromDate:from,toDate:to,daysRequested:days};
   const errors = [];
   results.forEach((r,i) => {
