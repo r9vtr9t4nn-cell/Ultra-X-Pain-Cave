@@ -435,7 +435,7 @@ function recoveryMetrics(){
  const daysAgo=n=>{const d=new Date(now);d.setDate(d.getDate()-n);return dateISO(d)};
  const current=(data.checks||[]).filter(x=>x.date>=daysAgo(6)&&x.date<=dateISO(now));
  const previous=(data.checks||[]).filter(x=>x.date>=daysAgo(13)&&x.date<daysAgo(6));
- const avg=(arr,key)=>{const vals=arr.map(x=>Number(x[key])).filter(v=>Number.isFinite(v)&&v>0);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null};
+ const avg=(arr,key)=>{const vals=arr.map(x=>parseFloat(x[key])).filter(v=>Number.isFinite(v)&&v>0);return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null};
  const cur={sleep:avg(current,'sleep'),energy:avg(current,'energy'),stress:avg(current,'stress'),soreness:avg(current,'soreness')};
  const prev={sleep:avg(previous,'sleep'),energy:avg(previous,'energy'),stress:avg(previous,'stress'),soreness:avg(previous,'soreness')};
  const runs=(data.activities||[]).filter(a=>/run/i.test(a.type||''));
@@ -489,8 +489,8 @@ function renderRecoveryInsights(){
 function adaptiveTrainingDecision(){
  const today=dateISO(new Date()),checks=(data.checks||[]).filter(x=>x.date<=today).sort((a,b)=>b.date.localeCompare(a.date)),recent=checks.slice(0,3);
  const hasPain=recent.some(x=>String(x.pain||'').trim());
- const positive=recent.length>=3&&recent.every(x=>Number(x.sleep)>=7&&Number(x.energy)>=4&&Number(x.stress)<=3&&Number(x.soreness)<=3&&!String(x.pain||'').trim());
- const poor=hasPain||(recent.length>=2&&recent.some(x=>(Number(x.energy)>0&&Number(x.energy)<=2)||(Number(x.sleep)>0&&Number(x.sleep)<6)||(Number(x.soreness)>=4)||(Number(x.stress)>=5)));
+ const positive=recent.length>=3&&recent.every(x=>parseFloat(x.sleep)>=7&&parseFloat(x.energy)>=4&&parseFloat(x.stress)<=3&&parseFloat(x.soreness)<=3&&!String(x.pain||'').trim());
+ const poor=hasPain||(recent.length>=2&&recent.some(x=>(parseFloat(x.energy)>0&&parseFloat(x.energy)<=2)||(parseFloat(x.sleep)>0&&parseFloat(x.sleep)<6)||(parseFloat(x.soreness)>=4)||(parseFloat(x.stress)>=5)));
  const future=[];for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),p=basePlannedForDay(iso);if(p.kind==='Run'&&!data.activities.some(a=>a.date===iso&&/run/i.test(a.type||''))&&!((data.adaptiveOverrides||{})[iso]))future.push({date:iso,plan:p});}
  if(recent.length<2)return {status:'waiting',title:'Building your readiness picture',message:'Log at least two recent check-ins before the app suggests changes. Three positive check-ins are required before it recommends adding training.',target:null};
  if(hasPain)return {status:'caution',title:'Pain reported — no extra training',message:'You have logged pain or a niggle. The app will not recommend adding training. Consider resting and seek appropriate clinical advice if pain is unusual, worsening or affecting normal movement.',target:null};
