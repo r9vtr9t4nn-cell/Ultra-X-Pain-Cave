@@ -66,6 +66,36 @@ async function getGarminToken(env) {
   if(!token) throw new Error("Garmin did not return an access token.");
   return token;
 }
+async function garminJson(token, path) {
+  const res = await fetch(GARMIN_BASE + path, {headers:{Authorization:"Bearer "+token,Accept:"*/*"}});
+  const raw = await res.text();
+  if (!res.ok) throw new Error("Garmin recovery request failed ("+res.status+") for "+path.split("?")[0]+".");
+  try { return raw ? JSON.parse(raw) : null; }
+  catch (_) { throw new Error("Garmin returned unreadable recovery data."); }
+}
+async function getRecovery(env, days) {
+  const token = await getGarminToken(env);
+  const end = new Date();
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+  const iso = d => d.toISOString().slice(0,10);
+  const from = iso(start), to = iso(end);
+  const results = await Promise.allSettled([
+    garminJson(token, "/sleep-service/sleep/dailySleepSummariesByDate?startDate="+from+"&endDate="+to),
+    garminJson(token, "/hrv-service/hrv/daily/"+from+"/"+to),
+    garminJson(token, "/usersummary-service/v2/dailysummaries?startDate="+from+"&endDate="+to)
+  ]);
+  const names = ["sleep","hrv","dailySummaries"];
+  const output = {ok:true,fromDate:from,toDate:to,daysRequested:days};
+  const errors = [];
+  results.forEach((r,i) => {
+    if (r.status === "fulfilled") output[names[i]] = r.value;
+    else { output[names[i]] = null; errors.push(names[i]+": "+r.reason.message); }
+  });
+  output.errors = errors;
+  if (errors.length === names.length) throw new Error(errors.join(" "));
+  return output;
+}
 async function syncGarmin(env) {
   const token=await getGarminToken(env);
   let start=0, total=0, pages=0;
@@ -116,6 +146,12 @@ export default {
       return response({error:"App passcode incorrect. Enter the passcode saved in your Cloudflare Worker settings."},401);
     try {
       await ensureTables(env.DB);
+      if(url.pathname==="/api/recovery" && request.method==="GET") {
+        const rawDays=Number(url.searchParams.get("days")||14);
+        const days=Math.max(1,Math.min(30,Number.isFinite(rawDays)?Math.floor(rawDays):14));
+        const result=await getRecovery(env,days);
+        return response(result);
+      }
       if(url.pathname==="/api/sync" && request.method==="POST") {
         const result=await syncGarmin(env);
         return response({ok:true,...result});
