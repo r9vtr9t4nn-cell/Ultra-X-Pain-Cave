@@ -222,6 +222,7 @@ async function authRoute(request, env, url) {
   if(!user) return response({error:"Please sign in again."},401);
   if(path==="/api/auth/me" && request.method==="GET") return response({ok:true,user:{id:user.id,email:user.email,displayName:user.display_name}});
   if(path.startsWith("/api/account/garmin/")) return await accountGarminRoute(request,env,url,user);
+  if(path.startsWith("/api/account/intervals/")) return await accountIntervalsRoute(request,env,url,user);
   if(path==="/api/auth/logout" && request.method==="POST") {
     const token=(request.headers.get("authorization")||"").slice(7);
     await env.DB.prepare("UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=?").bind(bytesToB64(await digest(token))).run();
@@ -312,6 +313,42 @@ async function accountGarminRoute(request,env,url,user) {
  return response({error:"Not found"},404);
 }
 
+async function accountIntervalsRoute(request,env,url,user) {
+ const path=url.pathname;
+ if(path==="/api/account/intervals/connect" && request.method==="POST") {
+  const body=await request.json(),apiKey=String(body.apiKey||"").trim();
+  if(apiKey.length<12 || apiKey.length>1000) return response({error:"Enter a valid Intervals.icu API key."},400);
+  const encrypted=await encryptSecret(env,apiKey);
+  await env.DB.prepare("INSERT INTO intervals_connections (user_id,api_key_ciphertext,athlete_id) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET api_key_ciphertext=excluded.api_key_ciphertext,athlete_id=excluded.athlete_id,updated_at=CURRENT_TIMESTAMP")
+   .bind(user.id,encrypted,String(body.athleteId||"").slice(0,80)||null).run();
+  return response({ok:true,connected:true});
+ }
+ if(path==="/api/account/intervals/status" && request.method==="GET") {
+  const row=await env.DB.prepare("SELECT athlete_id,connected_at FROM intervals_connections WHERE user_id=?").bind(user.id).first();
+  return response({ok:true,connected:!!row,athleteId:row?.athlete_id||null,connectedAt:row?.connected_at||null});
+ }
+ if(path==="/api/account/intervals/disconnect" && request.method==="POST") {
+  await env.DB.prepare("DELETE FROM intervals_connections WHERE user_id=?").bind(user.id).run();
+  return response({ok:true});
+ }
+ if(path==="/api/account/intervals/request" && (request.method==="GET" || request.method==="POST" || request.method==="PUT")) {
+  const row=await env.DB.prepare("SELECT api_key_ciphertext,athlete_id FROM intervals_connections WHERE user_id=?").bind(user.id).first();
+  if(!row) return response({error:"Connect your Intervals.icu account in Settings first."},400);
+  const apiKey=await decryptSecret(env,row.api_key_ciphertext);
+  const targetPath=String(url.searchParams.get("path")||"");
+  if(!targetPath.startsWith("/athlete") || targetPath.includes("..") || targetPath.includes("://") || targetPath.length>500)
+   return response({error:"Unsupported Intervals.icu endpoint."},400);
+  const target=new URL("https://intervals.icu/api/v1"+targetPath);
+  const headers={"Authorization":"Basic "+btoa("API_KEY:"+apiKey),"Accept":"application/json"};
+  let body;
+  if(request.method!=="GET") { const raw=await request.text(); if(raw.length>500000)return response({error:"Request body too large."},413); body=raw; headers["Content-Type"]="application/json"; }
+  const upstream=await fetch(target,{method:request.method,headers,body});
+  const raw=await upstream.text();
+  return new Response(raw,{status:upstream.status,headers:{"content-type":upstream.headers.get("content-type")||"application/json","access-control-allow-origin":APP_ORIGIN,"vary":"Origin","cache-control":"no-store"}});
+ }
+ return response({error:"Not found"},404);
+}
+
 export default {
   async fetch(request,env) {
     const url=new URL(request.url), origin=request.headers.get("Origin");
@@ -323,7 +360,7 @@ export default {
     }});
     if(origin && origin!==APP_ORIGIN) return response({error:"Origin not allowed"},403);
     if(url.pathname==="/health" && request.method==="GET") return response({ok:true,service:"The Long Game Garmin connector"});
-    if(url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/account/garmin/") || url.pathname==="/api/state") {
+    if(url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/account/garmin/") || url.pathname.startsWith("/api/account/intervals/") || url.pathname==="/api/state") {
       try { return await authRoute(request,env,url); }
       catch(error) { console.error("Account service error",error); return response({error:"Account service error. Check the Worker logs."},500); }
     }
