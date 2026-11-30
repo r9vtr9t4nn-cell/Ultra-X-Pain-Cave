@@ -545,7 +545,7 @@ function garminRecoverySnapshot(){
  const sleep=recoverySeries(saved.sleep,n=>recoveryPick(n,['sleepTimeSeconds','sleepDurationSeconds','totalSleepSeconds','sleepSeconds']));
  const scores=recoverySeries(saved.sleep,recoverySleepScore);
  const hrv=recoverySeries(saved.hrv,n=>recoveryPick(n,['lastNightAvg','lastNightAverage','lastNightAverageHrv','overnightHrv','hrvValue']));
- const rhr=recoverySeries([saved.dailySummaries,saved.wellness],n=>recoveryRestingHr(n));
+ const rhr=recoverySeries([saved.dailySummaries,saved.heartRates,saved.wellness],n=>recoveryRestingHr(n));
  const latest=s=>s.length?s[0].value:null,prior=s=>recoveryAverage(s,1,8);
  const hrvBase=prior(hrv),rhrBase=prior(rhr),sleepBase=prior(sleep),parts=[];
  if(latest(hrv)!==null)parts.push('HRV '+Math.round(latest(hrv))+' ms'+(hrvBase===null?'':' vs prior 7-day avg '+Math.round(hrvBase)+' ms'));
