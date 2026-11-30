@@ -507,6 +507,19 @@ function recoveryPick(objects,keys){
  for(const obj of objects){for(const key of keys){const v=obj?.[key];if(v!==undefined&&v!==null&&v!==''&&Number.isFinite(Number(v)))return Number(v);}}
  return null;
 }
+function recoveryRestingHr(nodes){
+ const exact=['restingHeartRate','restingHR','restingHeartRateInBeatsPerMinute','restingHeartRateBpm','restingHeartRateInBpm','restingHrInBeatsPerMinute','restingHeartRateValue'];
+ const direct=recoveryPick(nodes,exact);if(direct!==null)return direct;
+ for(const obj of nodes){
+  for(const [key,value] of Object.entries(obj||{})){
+   const normalized=key.toLowerCase().replace(/[^a-z]/g,'');
+   if(!normalized.includes('resting')||!(normalized.includes('heart')||normalized.includes('hr')))continue;
+   const candidate=typeof value==='object'&&value!==null?recoveryPick([value],['value','bpm','heartRate','restingHeartRate']):Number(value);
+   if(Number.isFinite(candidate)&&candidate>0&&candidate<150)return candidate;
+  }
+ }
+ return null;
+}
 function recoverySleepScore(nodes){
  for(const o of nodes){
   const direct=recoveryPick([o],['overallSleepScore','sleepScore','overallScore']);
@@ -532,7 +545,7 @@ function garminRecoverySnapshot(){
  const sleep=recoverySeries(saved.sleep,n=>recoveryPick(n,['sleepTimeSeconds','sleepDurationSeconds','totalSleepSeconds','sleepSeconds']));
  const scores=recoverySeries(saved.sleep,recoverySleepScore);
  const hrv=recoverySeries(saved.hrv,n=>recoveryPick(n,['lastNightAvg','lastNightAverage','lastNightAverageHrv','overnightHrv','hrvValue']));
- const rhr=recoverySeries(saved.dailySummaries,n=>recoveryPick(n,['restingHeartRate','restingHR','restingHeartRateInBeatsPerMinute']));
+ const rhr=recoverySeries(saved.dailySummaries,n=>recoveryRestingHr(n));
  const latest=s=>s.length?s[0].value:null,prior=s=>recoveryAverage(s,1,8);
  const hrvBase=prior(hrv),rhrBase=prior(rhr),sleepBase=prior(sleep),parts=[];
  if(latest(hrv)!==null)parts.push('HRV '+Math.round(latest(hrv))+' ms'+(hrvBase===null?'':' vs prior 7-day avg '+Math.round(hrvBase)+' ms'));
