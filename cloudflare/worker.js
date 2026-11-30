@@ -58,8 +58,8 @@ async function ensureTables(db) {
     id INTEGER PRIMARY KEY CHECK(id=1), last_sync_at TEXT, activity_count INTEGER
   )`).run();
 }
-async function getGarminToken(env) {
-  const res=await fetch(TOKEN_URL,{method:"POST",headers:{Authorization:"ApiKey "+env.GARMIN_PERSONAL_API_KEY,Accept:"*/*"}});
+async function getGarminToken(env, apiKey = env.GARMIN_PERSONAL_API_KEY) {
+  const res=await fetch(TOKEN_URL,{method:"POST",headers:{Authorization:"ApiKey "+apiKey,Accept:"*/*"}});
   const body=await res.text();
   if(!res.ok) throw new Error("Garmin token request failed ("+res.status+"). Check that the Personal API key is valid and has not expired.");
   const token=body.trim().replace(/^"|"$/g,"");
@@ -73,8 +73,8 @@ async function garminJson(token, path) {
   try { return raw ? JSON.parse(raw) : null; }
   catch (_) { throw new Error("Garmin returned unreadable recovery data."); }
 }
-async function getRecovery(env, days) {
-  const token = await getGarminToken(env);
+async function getRecovery(env, days, apiKey) {
+  const token = await getGarminToken(env, apiKey);
   const end = new Date();
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - (days - 1));
@@ -183,10 +183,10 @@ async function ensureAccountTables(db) {
     expires_at TEXT NOT NULL, last_seen_at TEXT, revoked_at TEXT
   )`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id, expires_at)").run();
-  await db.prepare(`CREATE TABLE IF NOT EXISTS athlete_state (
-    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    state_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS athlete_state (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, state_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS garmin_connections (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, api_key_ciphertext TEXT NOT NULL, connected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS athlete_garmin_activities (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, activity_id TEXT NOT NULL, activity_name TEXT, activity_type TEXT, start_date TEXT, distance REAL, duration REAL, elevation_gain REAL, average_hr REAL, max_hr REAL, average_speed REAL, average_cadence REAL, max_cadence REAL, calories REAL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,activity_id))`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS athlete_garmin_sync_state (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, last_sync_at TEXT, activity_count INTEGER)`).run();
 }
 async function authRoute(request, env, url) {
   if(!env.DB || !env.LONGGAME_INVITE_CODE) return response({error:"Account service is not configured. Add the D1 binding and LONGGAME_INVITE_CODE secret."},503);
@@ -220,6 +220,7 @@ async function authRoute(request, env, url) {
   const user=await authenticatedUser(request,env);
   if(!user) return response({error:"Please sign in again."},401);
   if(path==="/api/auth/me" && request.method==="GET") return response({ok:true,user:{id:user.id,email:user.email,displayName:user.display_name}});
+  if(path.startsWith("/api/account/garmin/")) return await accountGarminRoute(request,env,url,user);
   if(path==="/api/auth/logout" && request.method==="POST") {
     const token=(request.headers.get("authorization")||"").slice(7);
     await env.DB.prepare("UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=?").bind(bytesToB64(await digest(token))).run();
@@ -242,6 +243,72 @@ async function authRoute(request, env, url) {
     return response({ok:true,savedAt:new Date().toISOString()});
   }
   return response({error:"Not found"},404);
+}
+
+
+async function encryptionKey(env) {
+ if(!env.LONGGAME_ENCRYPTION_KEY) throw new Error("Garmin credential encryption is not configured.");
+ return crypto.subtle.importKey("raw",await digest(env.LONGGAME_ENCRYPTION_KEY),"AES-GCM",false,["encrypt","decrypt"]);
+}
+async function encryptSecret(env,secret) {
+ const iv=crypto.getRandomValues(new Uint8Array(12)),key=await encryptionKey(env);
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,encoder.encode(secret));
+ return bytesToB64(new Uint8Array([...iv,...new Uint8Array(cipher)]));
+}
+async function decryptSecret(env,packed) {
+ const bytes=b64ToBytes(packed),iv=bytes.slice(0,12),cipher=bytes.slice(12),key=await encryptionKey(env);
+ return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv},key,cipher));
+}
+async function accountGarminRoute(request,env,url,user) {
+ const path=url.pathname;
+ if(path==="/api/account/garmin/connect" && request.method==="POST") {
+  const body=await request.json(),apiKey=String(body.apiKey||"").trim();
+  if(apiKey.length<20 || apiKey.length>1000) return response({error:"Enter a valid Garmin Personal API key."},400);
+  const encrypted=await encryptSecret(env,apiKey);
+  await env.DB.prepare("INSERT INTO garmin_connections (user_id,api_key_ciphertext) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET api_key_ciphertext=excluded.api_key_ciphertext,updated_at=CURRENT_TIMESTAMP").bind(user.id,encrypted).run();
+  return response({ok:true,connected:true});
+ }
+ if(path==="/api/account/garmin/status" && request.method==="GET") {
+  const row=await env.DB.prepare("SELECT connected_at FROM garmin_connections WHERE user_id=?").bind(user.id).first();
+  return response({ok:true,connected:!!row,connectedAt:row?.connected_at||null});
+ }
+ if(path==="/api/account/garmin/disconnect" && request.method==="POST") {
+  await env.DB.prepare("DELETE FROM garmin_connections WHERE user_id=?").bind(user.id).run();
+  return response({ok:true});
+ }
+ const row=await env.DB.prepare("SELECT api_key_ciphertext FROM garmin_connections WHERE user_id=?").bind(user.id).first();
+ if(!row) return response({error:"Connect your Garmin account in Settings first."},400);
+ const apiKey=await decryptSecret(env,row.api_key_ciphertext);
+ if(path==="/api/account/garmin/recovery" && request.method==="GET") {
+  const n=Number(url.searchParams.get("days")||14),days=Math.max(1,Math.min(30,Number.isFinite(n)?Math.floor(n):14));
+  return response(await getRecovery(env,days,apiKey));
+ }
+ if(path==="/api/account/garmin/sync" && request.method==="POST") {
+  const token=await getGarminToken(env,apiKey);let start=0,total=0,pages=0;
+  while(pages<200) {
+   const target=new URL(GARMIN_BASE+"/activitylist-service/activities/search/activities");
+   target.searchParams.set("start",String(start));target.searchParams.set("limit","100");
+   const res=await fetch(target,{headers:{Authorization:"Bearer "+token,Accept:"*/*"}});
+   const raw=await res.text();if(!res.ok)throw new Error("Garmin activity request failed ("+res.status+").");
+   let payload;try{payload=JSON.parse(raw)}catch{throw new Error("Garmin returned unreadable activity data.");}
+   const list=activityArray(payload);if(!list.length)break;
+   const statements=[];
+   for(const item of list){const a=mapActivity(item);if(!a.id)continue;
+    statements.push(env.DB.prepare("INSERT OR REPLACE INTO athlete_garmin_activities (user_id,activity_id,activity_name,activity_type,start_date,distance,duration,elevation_gain,average_hr,max_hr,average_speed,average_cadence,max_cadence,calories,imported_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(user.id,a.id,a.name,a.type,a.date,a.distance,a.duration,a.elevation,a.averageHr||null,a.maxHr||null,a.averageSpeed||null,a.averageCadence||null,a.maxCadence||null,a.calories||null));
+   }
+   for(let i=0;i<statements.length;i+=100)await env.DB.batch(statements.slice(i,i+100));
+   total+=statements.length;start+=list.length;pages++;if(list.length<1000)break;
+  }
+  const now=new Date().toISOString();
+  await env.DB.prepare("INSERT INTO athlete_garmin_sync_state (user_id,last_sync_at,activity_count) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET last_sync_at=excluded.last_sync_at,activity_count=excluded.activity_count").bind(user.id,now,total).run();
+  return response({ok:true,imported:total,lastSyncAt:now});
+ }
+ if(path==="/api/account/garmin/activities" && request.method==="GET") {
+  const rows=await env.DB.prepare("SELECT activity_id,activity_name,activity_type,start_date,distance,duration,elevation_gain,average_hr,max_hr,average_speed,average_cadence,max_cadence,calories FROM athlete_garmin_activities WHERE user_id=? ORDER BY start_date DESC LIMIT 2000").bind(user.id).all();
+  const state=await env.DB.prepare("SELECT last_sync_at,activity_count FROM athlete_garmin_sync_state WHERE user_id=?").bind(user.id).first();
+  return response({activities:rows.results||[],sync:state||null});
+ }
+ return response({error:"Not found"},404);
 }
 
 export default {
