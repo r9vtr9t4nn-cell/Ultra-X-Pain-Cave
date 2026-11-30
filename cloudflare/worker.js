@@ -131,7 +131,7 @@ async function syncGarmin(env) {
 }
 
 const SESSION_DAYS = 30;
-const PASSWORD_ITERATIONS = 310000;
+const PASSWORD_ITERATIONS = 100000;
 const encoder = new TextEncoder();
 function bytesToB64(bytes) {
   let binary = "";
