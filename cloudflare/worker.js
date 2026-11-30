@@ -349,27 +349,63 @@ async function accountIntervalsRoute(request,env,url,user) {
  return response({error:"Not found"},404);
 }
 
+function allowedOrigin(origin) {
+  if (!origin) return null;
+  if (origin === APP_ORIGIN || origin === "https://ultra-x-pain-cave.pages.dev") return origin;
+  // Allow Cloudflare Pages preview deployments for this project only.
+  if (/^https:\/\/[a-z0-9-]+\.ultra-x-pain-cave\.pages\.dev$/i.test(origin)) return origin;
+  return null;
+}
+
+function applyCors(result, origin) {
+  const headers = new Headers(result.headers);
+  const allowed = allowedOrigin(origin);
+  if (allowed) {
+    headers.set("access-control-allow-origin", allowed);
+    headers.set("access-control-allow-headers", "authorization, content-type");
+    headers.set("access-control-allow-methods", "GET, POST, PUT, OPTIONS");
+    headers.set("vary", "Origin");
+  }
+  return new Response(result.body, { status: result.status, statusText: result.statusText, headers });
+}
+
 export default {
   async fetch(request,env) {
-    const url=new URL(request.url), origin=request.headers.get("Origin");
-    if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{
-      "access-control-allow-origin":APP_ORIGIN,
-      "access-control-allow-headers":"authorization, content-type",
-      "access-control-allow-methods":"GET, POST, PUT, OPTIONS",
-      "access-control-max-age":"86400"
-    }});
-    if(origin && origin!==APP_ORIGIN) return response({error:"Origin not allowed"},403);
-    if(url.pathname==="/health" && request.method==="GET") return response({ok:true,service:"The Long Game Garmin connector"});
+    const origin = request.headers.get("Origin");
+    let result;
+    if (request.method === "OPTIONS") {
+      result = new Response(null, { status: 204, headers: {
+        "access-control-allow-headers": "authorization, content-type",
+        "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+        "access-control-max-age": "86400"
+      }});
+      if (origin && !allowedOrigin(origin)) return response({error:"Origin not allowed"},403);
+      return applyCors(result, origin);
+    }
+    if (origin && !allowedOrigin(origin)) return response({error:"Origin not allowed"},403);
+    try {
+      result = await routeRequest(request, env);
+    } catch (error) {
+      console.error("Worker request error", error);
+      result = response({error:"Worker request failed. Check the Worker logs."},500);
+    }
+    return applyCors(result, origin);
+  }
+};
+
+async function routeRequest(request,env) {
+    const url=new URL(request.url);
+    if(url.pathname==="/health" && request.method==="GET") return response({ok:true,service:"The Long Game account service"});
     if(url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/account/garmin/") || url.pathname.startsWith("/api/account/intervals/") || url.pathname==="/api/state") {
       try { return await authRoute(request,env,url); }
       catch(error) { console.error("Account service error",error); return response({error:"Account service error. Check the Worker logs."},500); }
     }
     if(!env.DB || !env.GARMIN_PERSONAL_API_KEY || !env.LONGGAME_APP_PASSWORD)
-      return response({error:"Worker configuration incomplete. Check DB binding and GARMIN_PERSONAL_API_KEY / LONGGAME_APP_PASSWORD secrets."},500);
+      return response({error:"Worker configuration incomplete. Check DB binding and required secrets."},500);
     const auth=request.headers.get("authorization")||"";
     const supplied=auth.startsWith("Bearer ")?auth.slice(7):"";
     if(!supplied || !(await safeEqual(supplied,env.LONGGAME_APP_PASSWORD)))
-      return response({error:"App passcode incorrect. Enter the passcode saved in your Cloudflare Worker settings."},401);
+      return response({error:"App passcode incorrect."},401);
     try {
       await ensureTables(env.DB);
       if(url.pathname==="/api/recovery" && request.method==="GET") {
@@ -393,5 +429,4 @@ export default {
       console.error("Garmin connector error",error);
       return response({error:error.message||"Garmin connector error"},500);
     }
-  }
-};
+}
