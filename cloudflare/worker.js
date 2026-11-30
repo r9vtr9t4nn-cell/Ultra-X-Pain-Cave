@@ -129,6 +129,102 @@ async function syncGarmin(env) {
     .bind(now,total).run();
   return {imported:total,lastSyncAt:now};
 }
+
+const SESSION_DAYS = 30;
+const PASSWORD_ITERATIONS = 310000;
+const encoder = new TextEncoder();
+function bytesToB64(bytes) {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+function b64ToBytes(value) {
+  const binary = atob(value);
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+function randomId(bytes=32) {
+  const value = crypto.getRandomValues(new Uint8Array(bytes));
+  return bytesToB64(value).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+}
+async function passwordHash(password, salt) {
+  const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2",salt: b64ToBytes(salt),iterations:PASSWORD_ITERATIONS,hash:"SHA-256"},material,256);
+  return bytesToB64(new Uint8Array(bits));
+}
+async function createSession(db, userId) {
+  const token = randomId(32), tokenHash = bytesToB64(await digest(token));
+  const expires = new Date(Date.now()+SESSION_DAYS*86400000).toISOString();
+  await db.prepare("INSERT INTO auth_sessions (id,user_id,token_hash,expires_at) VALUES (?,?,?,?)")
+    .bind(randomId(16),userId,tokenHash,expires).run();
+  return {token,expiresAt:expires};
+}
+async function authenticatedUser(request, env) {
+  const auth=request.headers.get("authorization")||"";
+  const token=auth.startsWith("Bearer ")?auth.slice(7):"";
+  if(!token) return null;
+  const tokenHash=bytesToB64(await digest(token));
+  const row=await env.DB.prepare(`SELECT u.id,u.email,u.display_name
+    FROM auth_sessions s JOIN users u ON u.id=s.user_id
+    WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.disabled_at IS NULL`)
+    .bind(tokenHash,new Date().toISOString()).first();
+  if(row) await env.DB.prepare("UPDATE auth_sessions SET last_seen_at=CURRENT_TIMESTAMP WHERE token_hash=?").bind(tokenHash).run();
+  return row||null;
+}
+async function authRoute(request, env, url) {
+  if(!env.DB || !env.LONGGAME_INVITE_CODE) return response({error:"Account service is not configured. Add the D1 binding and LONGGAME_INVITE_CODE secret."},503);
+  const path=url.pathname;
+  if(path==="/api/auth/register" && request.method==="POST") {
+    const body=await request.json();
+    const email=String(body.email||"").trim().toLowerCase();
+    const displayName=String(body.displayName||"").trim();
+    const password=String(body.password||"");
+    const inviteCode=String(body.inviteCode||"");
+    if(!email || email.length>254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return response({error:"Enter a valid email address."},400);
+    if(!displayName || displayName.length>80) return response({error:"Enter a display name (maximum 80 characters)."},400);
+    if(password.length<12 || password.length>128) return response({error:"Password must be 12–128 characters."},400);
+    if(!(await safeEqual(inviteCode,env.LONGGAME_INVITE_CODE))) return response({error:"Invite code is incorrect."},403);
+    const exists=await env.DB.prepare("SELECT id FROM users WHERE email=? COLLATE NOCASE").bind(email).first();
+    if(exists) return response({error:"An account with that email already exists."},409);
+    const id=randomId(16), salt=randomId(16), hash=await passwordHash(password,salt);
+    await env.DB.prepare("INSERT INTO users (id,email,display_name,password_salt,password_hash) VALUES (?,?,?,?,?)")
+      .bind(id,email,displayName,salt,hash).run();
+    const session=await createSession(env.DB,id);
+    return response({ok:true,user:{id,email,displayName},...session},201);
+  }
+  if(path==="/api/auth/login" && request.method==="POST") {
+    const body=await request.json(), email=String(body.email||"").trim().toLowerCase(), password=String(body.password||"");
+    const user=await env.DB.prepare("SELECT id,email,display_name,password_salt,password_hash FROM users WHERE email=? COLLATE NOCASE AND disabled_at IS NULL").bind(email).first();
+    if(!user || !(await safeEqual(await passwordHash(password,user.password_salt),user.password_hash))) return response({error:"Email or password is incorrect."},401);
+    const session=await createSession(env.DB,user.id);
+    return response({ok:true,user:{id:user.id,email:user.email,displayName:user.display_name},...session});
+  }
+  const user=await authenticatedUser(request,env);
+  if(!user) return response({error:"Please sign in again."},401);
+  if(path==="/api/auth/me" && request.method==="GET") return response({ok:true,user:{id:user.id,email:user.email,displayName:user.display_name}});
+  if(path==="/api/auth/logout" && request.method==="POST") {
+    const token=(request.headers.get("authorization")||"").slice(7);
+    await env.DB.prepare("UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=?").bind(bytesToB64(await digest(token))).run();
+    return response({ok:true});
+  }
+  if(path==="/api/state" && request.method==="GET") {
+    const row=await env.DB.prepare("SELECT state_json,updated_at FROM athlete_state WHERE user_id=?").bind(user.id).first();
+    let state={};
+    if(row) { try { state=JSON.parse(row.state_json); } catch { return response({error:"Saved athlete data is unreadable."},500); } }
+    return response({ok:true,state,updatedAt:row?.updated_at||null});
+  }
+  if(path==="/api/state" && request.method==="PUT") {
+    const raw=await request.text();
+    if(raw.length>1500000) return response({error:"Athlete data is too large (1.5 MB maximum)."},413);
+    let body; try { body=JSON.parse(raw); } catch { return response({error:"Invalid JSON body."},400); }
+    if(!body || typeof body.state!=="object" || body.state===null || Array.isArray(body.state)) return response({error:"A state object is required."},400);
+    await env.DB.prepare(`INSERT INTO athlete_state (user_id,state_json,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)
+      ON CONFLICT(user_id) DO UPDATE SET state_json=excluded.state_json,updated_at=CURRENT_TIMESTAMP`)
+      .bind(user.id,JSON.stringify(body.state)).run();
+    return response({ok:true,savedAt:new Date().toISOString()});
+  }
+  return response({error:"Not found"},404);
+}
+
 export default {
   async fetch(request,env) {
     const url=new URL(request.url), origin=request.headers.get("Origin");
@@ -140,6 +236,10 @@ export default {
     }});
     if(origin && origin!==APP_ORIGIN) return response({error:"Origin not allowed"},403);
     if(url.pathname==="/health" && request.method==="GET") return response({ok:true,service:"The Long Game Garmin connector"});
+    if(url.pathname.startsWith("/api/auth/") || url.pathname==="/api/state") {
+      try { return await authRoute(request,env,url); }
+      catch(error) { console.error("Account service error",error); return response({error:"Account service error. Check the Worker logs."},500); }
+    }
     if(!env.DB || !env.GARMIN_PERSONAL_API_KEY || !env.LONGGAME_APP_PASSWORD)
       return response({error:"Worker configuration incomplete. Check DB binding and GARMIN_PERSONAL_API_KEY / LONGGAME_APP_PASSWORD secrets."},500);
     const auth=request.headers.get("authorization")||"";
