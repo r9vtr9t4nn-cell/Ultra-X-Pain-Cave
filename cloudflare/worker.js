@@ -398,7 +398,7 @@ async function routeRequest(request,env) {
     if(url.pathname==="/health" && request.method==="GET") return response({ok:true,service:"The Long Game account service"});
     if(url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/account/garmin/") || url.pathname.startsWith("/api/account/intervals/") || url.pathname==="/api/state") {
       try { return await authRoute(request,env,url); }
-      catch(error) { console.error("Account service error",error); return response({error:"Account service error. Check the Worker logs."},500); }
+      catch(error) { console.error("Account service error",error); return response({error:"Account service error",detail:String(error?.message||error||"Unknown error").slice(0,500)},500); }
     }
     if(!env.DB || !env.GARMIN_PERSONAL_API_KEY || !env.LONGGAME_APP_PASSWORD)
       return response({error:"Worker configuration incomplete. Check DB binding and required secrets."},500);
