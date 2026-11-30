@@ -105,7 +105,7 @@ html,body{min-height:100%;width:100%;overflow-x:hidden}
 <div class="card"><div class="card-label">Home progression</div><p class="small">Start with 2 sets. When every rep is controlled and you finish with 2–3 reps in reserve for two sessions, add 1–2 reps per set, slow the lowering phase, or progress to a harder variation. If running fatigue builds, keep 1–2 sets or skip the session.</p></div>
 </div>
 <div class="card" style="margin-top:12px"><div class="card-label">Workout history</div><div id="gymList" class="empty">No gym sessions logged yet.</div></div></section>
-<section class="section" id="checkin"><div class="section-head"><div><div class="eyebrow">Recovery & readiness</div><h2>How are you, really?</h2><div class="section-sub">A quick daily check-in. Garmin supplies your sleep and recovery metrics; tell us how you feel.</div></div></div><div class="card" style="margin-bottom:12px"><div class="card-label">Garmin recovery · sleep, HRV & resting heart rate</div><div class="small" id="garminRecoveryStatus" style="margin:7px 0">Connect Garmin and refresh to load your latest recovery data.</div><div class="grid" id="garminRecoveryMetrics" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div class="card" style="padding:10px"><div class="small">Sleep</div><strong id="grSleep" style="font-size:21px">—</strong><div class="small" id="grSleepMeta">Duration · score</div></div><div class="card" style="padding:10px"><div class="small">HRV</div><strong id="grHrv" style="font-size:21px">—</strong><div class="small" id="grHrvMeta">Overnight average</div></div><div class="card" style="padding:10px"><div class="small">Resting heart rate</div><strong id="grRhr" style="font-size:21px">—</strong><div class="small" id="grRhrMeta">Daily value</div></div><div class="card" style="padding:10px"><div class="small">Garmin data range</div><strong id="grRange" style="font-size:15px">—</strong><div class="small">Latest import</div></div></div><div class="btnrow"><button class="btn primary" id="refreshGarminRecovery" type="button">Refresh Garmin recovery</button></div><div class="small" id="garminRecoveryNote" style="margin-top:8px">Recovery values are displayed as Garmin reports them. Use trends alongside how you feel; no single metric makes a training decision.</div></div><div class="card"><form id="checkForm"><div class="two"><div class="field"><label for="cEnergy">Energy (1–5)</label><select id="cEnergy"><option value="">Choose…</option><option>1 — Drained</option><option>2 — Low</option><option>3 — Normal</option><option>4 — Good</option><option>5 — Excellent</option></select></div><div class="field"><label for="cSoreness">Muscle soreness (1–5)</label><select id="cSoreness"><option value="">Choose…</option><option>1 — None</option><option>2 — Mild</option><option>3 — Moderate</option><option>4 — High</option><option>5 — Severe</option></select></div></div><div class="field"><label for="cPain">Pain, niggles or anything unusual?</label><textarea id="cPain" placeholder="Where, when, and how does it feel?"></textarea></div><div class="field"><label for="cNotes">Anything else affecting training?</label><textarea id="cNotes" placeholder="Work, family, appetite, motivation…"></textarea></div><button class="btn primary" type="submit">Save check-in</button></form><div id="recoveryInsights" style="margin-top:16px"></div><div id="adaptiveTraining" style="margin-top:12px"></div><div id="checkHistory" style="margin-top:18px"></div></div></section>
+<section class="section" id="checkin"><div class="section-head"><div><div class="eyebrow">Recovery & readiness</div><h2>How are you, really?</h2><div class="section-sub">A quick daily check-in. Garmin supplies your sleep and recovery metrics; tell us how you feel.</div></div></div><div class="card" style="margin-bottom:12px"><div class="card-label">Garmin recovery · sleep, HRV & resting heart rate</div><div class="small" id="garminRecoveryStatus" style="margin:7px 0">Connect Garmin and refresh to load your latest recovery data.</div><div class="grid" id="garminRecoveryMetrics" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><div class="card" style="padding:10px"><div class="small">Sleep</div><strong id="grSleep" style="font-size:21px">—</strong><div class="small" id="grSleepMeta">Duration · score</div></div><div class="card" style="padding:10px"><div class="small">HRV</div><strong id="grHrv" style="font-size:21px">—</strong><div class="small" id="grHrvMeta">Overnight average</div></div><div class="card" style="padding:10px"><div class="small">Resting heart rate</div><strong id="grRhr" style="font-size:21px">—</strong><div class="small" id="grRhrMeta">Daily value</div></div><div class="card" style="padding:10px"><div class="small">Garmin data range</div><strong id="grRange" style="font-size:15px">—</strong><div class="small">Latest import</div></div></div><div id="garminRecoveryTrend" class="small" style="margin-top:10px;padding:10px;border-radius:10px;background:var(--surface-2,rgba(127,127,127,.08))">A 14-day trend will appear after your first refresh.</div><div class="btnrow"><button class="btn primary" id="refreshGarminRecovery" type="button">Refresh Garmin recovery</button></div><div class="small" id="garminRecoveryNote" style="margin-top:8px">Recovery values are displayed as Garmin reports them. Use trends alongside how you feel; no single metric makes a training decision.</div></div><div class="card"><form id="checkForm"><div class="two"><div class="field"><label for="cEnergy">Energy (1–5)</label><select id="cEnergy"><option value="">Choose…</option><option>1 — Drained</option><option>2 — Low</option><option>3 — Normal</option><option>4 — Good</option><option>5 — Excellent</option></select></div><div class="field"><label for="cSoreness">Muscle soreness (1–5)</label><select id="cSoreness"><option value="">Choose…</option><option>1 — None</option><option>2 — Mild</option><option>3 — Moderate</option><option>4 — High</option><option>5 — Severe</option></select></div></div><div class="field"><label for="cPain">Pain, niggles or anything unusual?</label><textarea id="cPain" placeholder="Where, when, and how does it feel?"></textarea></div><div class="field"><label for="cNotes">Anything else affecting training?</label><textarea id="cNotes" placeholder="Work, family, appetite, motivation…"></textarea></div><button class="btn primary" type="submit">Save check-in</button></form><div id="recoveryInsights" style="margin-top:16px"></div><div id="adaptiveTraining" style="margin-top:12px"></div><div id="checkHistory" style="margin-top:18px"></div></div></section>
 <section class="section" id="coach"><div class="section-head"><div><div class="eyebrow">Your training partner</div><h2>Talk to coach.</h2><div class="section-sub">A coaching conversation with your current training context included.</div></div><span class="pill good">ChatGPT</span></div>
 <div class="card"><div class="card-label">What would you like help with?</div><textarea id="coachQuestion" rows="4" placeholder="e.g. My legs are heavy after Sunday's long run. Should I change Wednesday's session?"></textarea><div class="btnrow" style="margin-top:12px"><button class="btn primary" id="openCoach">✦ Open coach in ChatGPT</button><button class="btn" id="copyCoach">Copy training snapshot</button></div><div class="note">This opens ChatGPT separately with your question and a snapshot of your athlete profile, plan and recent logs. Discuss changes there, then bring the agreed changes back here or ask me in this chat to update the app.</div></div>
 <div class="card" style="margin-top:12px"><div class="card-label">Quick starts</div><div class="btnrow"><button class="btn" data-coach-prompt="Review my last 7 days of training and tell me whether I should adjust the next 7 days.">Review my week</button><button class="btn" data-coach-prompt="Help me adjust my next scheduled session based on how I am feeling and my recent training. Ask me any questions you need first.">Adjust next session</button><button class="btn" data-coach-prompt="Review my recovery, fatigue and training load. Tell me what warning signs to watch for and whether I should rest.">Recovery check</button><button class="btn" data-coach-prompt="Help me adapt my Ultra X Scotland 110K training plan while protecting consistency and avoiding sudden load increases.">Tweak my plan</button></div></div>
@@ -183,7 +183,7 @@ html,body{min-height:100%;width:100%;overflow-x:hidden}
 </div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 const KEY='longgame-v1';const RACE='2027-05-01';
-const defaults={activities:[],plans:[],checks:[],gym:[],fuel:{},adaptiveOverrides:{},profile:{age:'',weight:'',location:'',days:'',goal:'',longest:'',history:'',life:''}};
+const defaults={activities:[],plans:[],checks:[],gym:[],fuel:{},garminRecovery:null,adaptiveOverrides:{},profile:{age:'',weight:'',location:'',days:'',goal:'',longest:'',history:'',life:''}};
 let data=load(),weekOffset=0;
 function load(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{return structuredClone(defaults)}}
 function save(){localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('saveState').textContent='· Saved locally'}
@@ -469,38 +469,91 @@ function recoveryMetrics(){
  return {current,previous,cur,prev,load,priorLoad,loadRise,score,status,tone,advice,caution,delta};
 }
 function recoveryCoachSummary(){
- const m=recoveryMetrics();
- if(!m.current.length)return 'Recovery check-in analysis: no recent check-ins available.';
- return 'Recovery check-in analysis (self-reported, not a diagnosis): '+m.current.length+' entries in the last 7 days; average energy '+(m.cur.energy===null?'not recorded':m.cur.energy.toFixed(1)+'/5')+', soreness '+(m.cur.soreness===null?'not recorded':m.cur.soreness.toFixed(1)+'/5')+'. Garmin sleep, HRV and resting heart-rate metrics are not yet connected. '+m.status+'. '+m.advice;
+ const m=recoveryMetrics(),g=garminRecoverySnapshot();
+ const self=m.current.length?'Self-reported recovery (not a diagnosis): '+m.current.length+' check-ins in the last 7 days; average energy '+(m.cur.energy===null?'not recorded':m.cur.energy.toFixed(1)+'/5')+', soreness '+(m.cur.soreness===null?'not recorded':m.cur.soreness.toFixed(1)+'/5')+'. '+m.status+'. '+m.advice:'No recent self-reported check-ins available.';
+ const garmin=g?'Garmin recovery (latest available readings): sleep '+(g.sleepLatest===null?'not available':formatRecoveryDuration(g.sleepLatest))+(g.sleepScore===null?'':' · score '+Math.round(g.sleepScore)+'/100')+'; HRV '+(g.hrvLatest===null?'not available':Math.round(g.hrvLatest)+' ms')+'; resting HR '+(g.rhrLatest===null?'not available':Math.round(g.rhrLatest)+' bpm')+'. '+g.trendSummary:'Garmin recovery data has not been imported yet.';
+ return self+' '+garmin+' Use trends alongside symptoms and how you feel; this summary does not diagnose or automatically change training.';
 }
-function recoveryWalk(value, out=[], depth=0){
- if(depth>8||value==null)return out;
+function recoveryWalk(value,out=[],depth=0){
+ if(depth>10||value==null)return out;
  if(Array.isArray(value)){value.forEach(v=>recoveryWalk(v,out,depth+1));return out;}
  if(typeof value==='object'){out.push(value);Object.values(value).forEach(v=>recoveryWalk(v,out,depth+1));}
  return out;
+}
+function recoveryDateOf(obj){
+ const keys=['calendarDate','date','summaryDate','sleepDate','startDate','startTimeLocal','startTimestampLocal'];
+ for(const key of keys){
+  const v=obj?.[key];if(typeof v==='string'){const m=v.match(/\d{4}-\d{2}-\d{2}/);if(m)return m[0];}
+  if(typeof v==='number'&&v>1000000000){const d=new Date(v>100000000000?v:v*1000);if(!Number.isNaN(d.getTime()))return dateISO(d);}
+ }
+ return '';
+}
+function recoveryGroups(payload){
+ const grouped=new Map(),undated=[];
+ function visit(value,inheritedDate='',depth=0){
+  if(depth>10||value==null)return;
+  if(Array.isArray(value)){value.forEach(v=>visit(v,inheritedDate,depth+1));return;}
+  if(typeof value!=='object')return;
+  const date=recoveryDateOf(value)||inheritedDate;
+  if(date){if(!grouped.has(date))grouped.set(date,[]);grouped.get(date).push(value);}else undated.push(value);
+  Object.values(value).forEach(v=>visit(v,date,depth+1));
+ }
+ visit(payload);
+ const groups=[...grouped.entries()].map(([date,nodes])=>({date,nodes})).sort((a,b)=>b.date.localeCompare(a.date));
+ if(!groups.length&&undated.length)groups.push({date:'',nodes:undated});
+ return groups;
 }
 function recoveryPick(objects,keys){
  for(const obj of objects){for(const key of keys){const v=obj?.[key];if(v!==undefined&&v!==null&&v!==''&&Number.isFinite(Number(v)))return Number(v);}}
  return null;
 }
+function recoverySleepScore(nodes){
+ for(const o of nodes){
+  const direct=recoveryPick([o],['overallSleepScore','sleepScore','overallScore']);
+  if(direct!==null)return direct;
+  const nested=[o?.sleepScores?.overall,o?.overall,o?.sleepScoreDTO?.overall];
+  for(const n of nested){if(typeof n==='number'&&Number.isFinite(n))return n;const v=recoveryPick([n],['value','score']);if(v!==null)return v;}
+ }
+ return null;
+}
+function recoverySeries(payload,getter){
+ return recoveryGroups(payload).map(g=>({date:g.date,value:getter(g.nodes)})).filter(x=>x.value!==null).sort((a,b)=>b.date.localeCompare(a.date));
+}
+function recoveryAverage(series,start=0,end=7){
+ const values=series.slice(start,end).map(x=>x.value).filter(Number.isFinite);
+ return values.length?values.reduce((a,b)=>a+b,0)/values.length:null;
+}
+function formatRecoveryDuration(seconds){
+ if(seconds===null||!Number.isFinite(seconds))return '—';
+ const mins=Math.round(seconds/60);return Math.floor(mins/60)+'h '+String(mins%60).padStart(2,'0')+'m';
+}
+function garminRecoverySnapshot(){
+ const saved=data.garminRecovery;if(!saved)return null;
+ const sleep=recoverySeries(saved.sleep,n=>recoveryPick(n,['sleepTimeSeconds','sleepDurationSeconds','totalSleepSeconds','sleepSeconds']));
+ const scores=recoverySeries(saved.sleep,recoverySleepScore);
+ const hrv=recoverySeries(saved.hrv,n=>recoveryPick(n,['lastNightAvg','lastNightAverage','lastNightAverageHrv','overnightHrv','hrvValue']));
+ const rhr=recoverySeries(saved.dailySummaries,n=>recoveryPick(n,['restingHeartRate','restingHR','restingHeartRateInBeatsPerMinute']));
+ const latest=s=>s.length?s[0].value:null,prior=s=>recoveryAverage(s,1,8);
+ const hrvBase=prior(hrv),rhrBase=prior(rhr),sleepBase=prior(sleep),parts=[];
+ if(latest(hrv)!==null)parts.push('HRV '+Math.round(latest(hrv))+' ms'+(hrvBase===null?'':' vs prior 7-day avg '+Math.round(hrvBase)+' ms'));
+ if(latest(rhr)!==null)parts.push('resting HR '+Math.round(latest(rhr))+' bpm'+(rhrBase===null?'':' vs prior 7-day avg '+Math.round(rhrBase)+' bpm'));
+ if(latest(sleep)!==null)parts.push('sleep '+formatRecoveryDuration(latest(sleep))+(sleepBase===null?'':' vs prior 7-day avg '+formatRecoveryDuration(sleepBase)));
+ return {sleepLatest:latest(sleep),sleepAverage:recoveryAverage(sleep,0,7),sleepScore:latest(scores),hrvLatest:latest(hrv),hrvAverage:recoveryAverage(hrv,0,7),hrvBaseline:hrvBase,rhrLatest:latest(rhr),rhrAverage:recoveryAverage(rhr,0,7),rhrBaseline:rhrBase,fromDate:saved.fromDate||'',toDate:saved.toDate||'',sleepCount:sleep.length,hrvCount:hrv.length,rhrCount:rhr.length,trendSummary:parts.length?parts.join(' · '):'No dated daily readings could be identified in the imported response.'};
+}
 function renderGarminRecovery(){
  const saved=data.garminRecovery,el=document.getElementById('garminRecoveryStatus');
  if(!el)return;
  if(!saved){el.textContent='No Garmin recovery import saved yet. Tap Refresh Garmin recovery.';return;}
- const sleepObjects=recoveryWalk(saved.sleep),hrvObjects=recoveryWalk(saved.hrv),dailyObjects=recoveryWalk(saved.dailySummaries);
- const sleepSecs=recoveryPick(sleepObjects,['sleepTimeSeconds','sleepDurationSeconds','totalSleepSeconds','sleepSeconds']);
- let sleepScore=recoveryPick(sleepObjects,['overallSleepScore','sleepScore','overallScore']);
- if(sleepScore===null){for(const o of sleepObjects){const n=recoveryPick([o?.sleepScores?.overall,o?.overall],['value','score']);if(n!==null){sleepScore=n;break;}}}
- const hrv=recoveryPick(hrvObjects,['lastNightAvg','lastNightAverage','lastNightAverageHrv','overnightHrv','hrvValue','weeklyAvg']);
- const rhr=recoveryPick(dailyObjects,['restingHeartRate','restingHR','restingHeartRateInBeatsPerMinute']);
- const fmtDuration=n=>{if(n===null)return '—';const mins=Math.round(n/60);return Math.floor(mins/60)+'h '+String(mins%60).padStart(2,'0')+'m';};
- document.getElementById('grSleep').textContent=fmtDuration(sleepSecs);
- document.getElementById('grSleepMeta').textContent='Sleep duration'+(sleepScore===null?'':' · Score '+Math.round(sleepScore)+'/100');
- document.getElementById('grHrv').textContent=hrv===null?'—':Math.round(hrv)+' ms';
- document.getElementById('grHrvMeta').textContent=hrv===null?'No HRV value found':'Garmin HRV value';
- document.getElementById('grRhr').textContent=rhr===null?'—':Math.round(rhr)+' bpm';
- document.getElementById('grRhrMeta').textContent=rhr===null?'No resting HR value found':'Garmin daily summary';
+ const g=garminRecoverySnapshot();if(!g){el.textContent='Garmin recovery data is saved, but no readings could be interpreted.';return;}
+ document.getElementById('grSleep').textContent=formatRecoveryDuration(g.sleepLatest);
+ document.getElementById('grSleepMeta').textContent='Latest night'+(g.sleepScore===null?'':' · Score '+Math.round(g.sleepScore)+'/100')+(g.sleepAverage===null?'':' · 7-day avg '+formatRecoveryDuration(g.sleepAverage));
+ document.getElementById('grHrv').textContent=g.hrvLatest===null?'—':Math.round(g.hrvLatest)+' ms';
+ document.getElementById('grHrvMeta').textContent=g.hrvLatest===null?'No overnight HRV value found':'Latest overnight average'+(g.hrvBaseline===null?'':' · prior 7-day avg '+Math.round(g.hrvBaseline)+' ms');
+ document.getElementById('grRhr').textContent=g.rhrLatest===null?'—':Math.round(g.rhrLatest)+' bpm';
+ document.getElementById('grRhrMeta').textContent=g.rhrLatest===null?'No daily resting HR value found':'Latest daily value'+(g.rhrBaseline===null?'':' · prior 7-day avg '+Math.round(g.rhrBaseline)+' bpm');
  document.getElementById('grRange').textContent=(saved.fromDate||'—')+' → '+(saved.toDate||'—');
+ const trend=document.getElementById('garminRecoveryTrend');
+ if(trend)trend.textContent=g.trendSummary+' · '+g.sleepCount+' sleep days, '+g.hrvCount+' HRV days and '+g.rhrCount+' resting-HR days found in this import. Garmin trends are context, not a diagnosis or a standalone training decision.';
  const errors=Array.isArray(saved.errors)?saved.errors:[];
  el.textContent='Last refreshed '+new Date(saved.fetchedAt||Date.now()).toLocaleString('en-GB')+'. '+(errors.length?'Some Garmin datasets were unavailable: '+errors.join(' · '):'Garmin recovery data loaded.');
 }
@@ -513,20 +566,20 @@ async function syncGarminRecovery(){
   const result=await res.json();
   if(!res.ok)throw new Error(result.error||'Garmin recovery request failed');
   data.garminRecovery={...result,fetchedAt:new Date().toISOString()};
-  save();renderGarminRecovery();
+  save();renderGarminRecovery();renderRecoveryInsights();renderAdaptiveTraining();
  }catch(e){status.textContent='Recovery refresh failed: '+e.message;}
  finally{button.disabled=false;button.textContent='Refresh Garmin recovery';}
 }
 document.getElementById('refreshGarminRecovery').onclick=syncGarminRecovery;
 function renderRecoveryInsights(){
  const el=document.getElementById('recoveryInsights');if(!el)return;
- const m=recoveryMetrics();
+ const m=recoveryMetrics(),g=garminRecoverySnapshot();
  const metric=(label,val,unit='')=>'<div class="card" style="padding:10px"><div class="small">'+label+'</div><strong style="font-size:20px">'+val+'</strong>'+unit+'</div>';
  const score=m.score===null?'—':m.score+'/100';
  const loadText=m.load.minutes?Math.round(m.load.minutes)+' min':m.load.km.toFixed(1)+' km';
  const riseText=m.loadRise===null?'No previous-week comparison':(m.loadRise>=0?'+':'')+Math.round(m.loadRise)+'% vs previous 7 days';
  const compare=(label,a,b,unit='')=>label+': '+(a===null?'—':a.toFixed(1)+unit)+(b===null?'':' (previous week '+b.toFixed(1)+unit+')');
- el.innerHTML='<div class="card"><div class="card-label">Recovery overview · last 7 days</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0"><strong style="font-size:20px">'+esc(m.status)+'</strong><span class="pill '+(m.tone==='good'?'good':m.tone==='warning'?'warn':'')+'">'+esc(score)+'</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+metric('Garmin sleep','Pending connection')+metric('Energy',m.cur.energy===null?'—':m.cur.energy.toFixed(1)+'/5')+metric('Garmin HRV / resting HR','Pending connection')+metric('Soreness',m.cur.soreness===null?'—':m.cur.soreness.toFixed(1)+'/5')+'</div><div class="small" style="margin-top:10px">'+m.current.length+' check-ins recorded. '+esc(compare('Energy',m.cur.energy,m.prev.energy))+' · '+esc(compare('Soreness',m.cur.soreness,m.prev.soreness))+'</div><div class="divider"></div><div class="card-label">Recent running load</div><div style="font-size:18px;font-weight:700;margin-top:4px">'+loadText+'</div><div class="small">'+riseText+(m.load.climb?' · '+Math.round(m.load.climb)+' m ascent':'')+'</div><div class="note" style="margin-top:10px">'+esc(m.advice)+'</div><div class="small" style="margin-top:8px">This is a simple trend aid based on your entries and logged runs, not a medical assessment or an automatic training-plan change. Garmin sleep, HRV and resting heart rate will be added once the private connector is updated.</div></div>';
+ el.innerHTML='<div class="card"><div class="card-label">Recovery overview · last 7 days</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0"><strong style="font-size:20px">'+esc(m.status)+'</strong><span class="pill '+(m.tone==='good'?'good':m.tone==='warning'?'warn':'')+'">'+esc(score)+'</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+metric('Garmin sleep',g&&g.sleepLatest!==null?formatRecoveryDuration(g.sleepLatest):'No data')+metric('Energy',m.cur.energy===null?'—':m.cur.energy.toFixed(1)+'/5')+metric('Garmin HRV / resting HR',g?((g.hrvLatest===null?'—':Math.round(g.hrvLatest)+' ms')+' / '+(g.rhrLatest===null?'—':Math.round(g.rhrLatest)+' bpm')):'No Garmin import')+metric('Soreness',m.cur.soreness===null?'—':m.cur.soreness.toFixed(1)+'/5')+'</div><div class="small" style="margin-top:10px">'+m.current.length+' check-ins recorded. '+esc(compare('Energy',m.cur.energy,m.prev.energy))+' · '+esc(compare('Soreness',m.cur.soreness,m.prev.soreness))+'</div><div class="divider"></div><div class="card-label">Recent running load</div><div style="font-size:18px;font-weight:700;margin-top:4px">'+loadText+'</div><div class="small">'+riseText+(m.load.climb?' · '+Math.round(m.load.climb)+' m ascent':'')+'</div><div class="note" style="margin-top:10px">'+esc(m.advice)+'</div><div class="small" style="margin-top:8px">This is a simple trend aid based on your entries and logged runs, not a medical assessment or an automatic training-plan change. Garmin readings are shown above when imported. Use changes against your own recent baseline alongside symptoms and check-ins; they do not automatically alter your plan.</div></div>';
 }
 function adaptiveTrainingDecision(){
  const today=dateISO(new Date()),checks=(data.checks||[]).filter(x=>x.date<=today).sort((a,b)=>b.date.localeCompare(a.date)),recent=checks.slice(0,3);
