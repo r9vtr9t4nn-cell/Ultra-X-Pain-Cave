@@ -144,7 +144,7 @@ function b64ToBytes(value) {
 }
 function randomId(bytes=32) {
   const value = crypto.getRandomValues(new Uint8Array(bytes));
-  return bytesToB64(value).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+  return bytesToB64(value).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");
 }
 async function passwordHash(password, salt) {
   const material = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
@@ -170,8 +170,27 @@ async function authenticatedUser(request, env) {
   if(row) await env.DB.prepare("UPDATE auth_sessions SET last_seen_at=CURRENT_TIMESTAMP WHERE token_hash=?").bind(tokenHash).run();
   return row||null;
 }
+async function ensureAccountTables(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    display_name TEXT NOT NULL, password_salt TEXT NOT NULL, password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    disabled_at TEXT
+  )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS auth_sessions (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TEXT NOT NULL, last_seen_at TEXT, revoked_at TEXT
+  )`).run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id, expires_at)").run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS athlete_state (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    state_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
 async function authRoute(request, env, url) {
   if(!env.DB || !env.LONGGAME_INVITE_CODE) return response({error:"Account service is not configured. Add the D1 binding and LONGGAME_INVITE_CODE secret."},503);
+  await ensureAccountTables(env.DB);
   const path=url.pathname;
   if(path==="/api/auth/register" && request.method==="POST") {
     const body=await request.json();
