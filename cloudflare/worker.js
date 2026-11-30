@@ -298,7 +298,7 @@ async function accountGarminRoute(request,env,url,user) {
     statements.push(env.DB.prepare("INSERT OR REPLACE INTO athlete_garmin_activities (user_id,activity_id,activity_name,activity_type,start_date,distance,duration,elevation_gain,average_hr,max_hr,average_speed,average_cadence,max_cadence,calories,imported_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)").bind(user.id,a.id,a.name,a.type,a.date,a.distance,a.duration,a.elevation,a.averageHr||null,a.maxHr||null,a.averageSpeed||null,a.averageCadence||null,a.maxCadence||null,a.calories||null));
    }
    for(let i=0;i<statements.length;i+=100)await env.DB.batch(statements.slice(i,i+100));
-   total+=statements.length;start+=list.length;pages++;if(list.length<1000)break;
+   total+=statements.length;start+=list.length;pages++;if(list.length<100)break;
   }
   const now=new Date().toISOString();
   await env.DB.prepare("INSERT INTO athlete_garmin_sync_state (user_id,last_sync_at,activity_count) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET last_sync_at=excluded.last_sync_at,activity_count=excluded.activity_count").bind(user.id,now,total).run();
@@ -318,7 +318,7 @@ export default {
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers:{
       "access-control-allow-origin":APP_ORIGIN,
       "access-control-allow-headers":"authorization, content-type",
-      "access-control-allow-methods":"GET, POST, OPTIONS",
+      "access-control-allow-methods":"GET, POST, PUT, OPTIONS",
       "access-control-max-age":"86400"
     }});
     if(origin && origin!==APP_ORIGIN) return response({error:"Origin not allowed"},403);
