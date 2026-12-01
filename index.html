@@ -97,17 +97,17 @@ html,body{min-height:100%;width:100%;overflow-x:hidden}
 <body><div class="shell">
 <header class="top"><div class="brand">The Long Game</div><div class="status">Personal endurance project <span id="saveState">· On this device</span></div></header>
 <section class="hero"><div class="eyebrow">Built for the miles ahead</div><h1>THE LONG<br>GAME.</h1><p>A considered approach to getting stronger, going further and arriving ready. One week at a time.</p><div class="race-line"><div class="metric"><strong>110 km</strong><span>Goal distance</span></div><div class="metric"><strong>01 May 2027</strong><span>Race day · Ultra X Scotland</span></div><div class="metric"><strong id="daysLeft">—</strong><span>Days to go</span></div></div></section>
-<nav class="nav" aria-label="Main navigation"><a href="#plan" data-go="plan">▦<span>Plan</span></a><a href="#routes" data-go="routes">⌁<span>Routes</span></a><a class="active" href="#today" data-go="today">⌂<span>Today</span></a><a href="#gym" data-go="gym">▤<span>Gym</span></a><a href="#checkin" data-go="checkin">♡<span>Recovery</span></a><a href="#fuel" data-go="fuel">♨<span>Fuel</span></a><a href="#coach" data-go="coach">✦<span>Coach</span></a><a href="#weather" data-go="weather">☁<span>Weather</span></a><a href="#predictor" data-go="predictor">◷<span>Predict</span></a><a href="#training" data-go="training">＋<span>Runs</span></a><a href="#performance" data-go="performance">⌁<span>History</span></a></nav>
+<nav class="nav" aria-label="Main navigation"><a class="active" href="#today" data-go="today">▦<span>Calendar</span></a><a href="#plan" data-go="plan">▤<span>Plan</span></a><a href="#training" data-go="training">＋<span>Runs</span></a><a href="#performance" data-go="performance">⌁<span>History</span></a><a href="#predictor" data-go="predictor">◷<span>Predict</span></a><a href="#routes" data-go="routes">⌁<span>Routes</span></a><a href="#checkin" data-go="checkin">♡<span>Recovery</span></a><a href="#gym" data-go="gym">▤<span>Gym</span></a><a href="#fuel" data-go="fuel">♨<span>Fuel</span></a><a href="#coach" data-go="coach">✦<span>Coach</span></a><a href="#weather" data-go="weather">☁<span>Weather</span></a></nav>
 
 <nav class="mobile-dock" aria-label="Quick navigation">
-<a href="#today" data-go="today"><span class="dock-icon">⌂</span>Today</a>
-<a href="#plan" data-go="plan"><span class="dock-icon">▦</span>Plan</a>
-<a href="#checkin" data-go="checkin"><span class="dock-icon">♡</span>Recovery</a>
+<a href="#today" data-go="today"><span class="dock-icon">▦</span>Calendar</a>
+<a href="#plan" data-go="plan"><span class="dock-icon">▤</span>Plan</a>
 <a href="#training" data-go="training"><span class="dock-icon">＋</span>Runs</a>
+<a href="#performance" data-go="performance"><span class="dock-icon">⌁</span>History</a>
 <button type="button" id="mobileMoreToggle" aria-expanded="false"><span class="dock-icon">•••</span>More</button>
 </nav>
 <div class="mobile-more" id="mobileMoreMenu" aria-label="More sections">
-<a href="#gym" data-go="gym">Gym</a><a href="#routes" data-go="routes">Routes</a><a href="#fuel" data-go="fuel">Fuel</a><a href="#coach" data-go="coach">Coach</a><a href="#weather" data-go="weather">Weather</a><a href="#predictor" data-go="predictor">Predict</a><a href="#performance" data-go="performance">History</a>
+<a href="#predictor" data-go="predictor">Predict</a><a href="#routes" data-go="routes">Routes</a><a href="#checkin" data-go="checkin">Recovery</a><a href="#gym" data-go="gym">Gym</a><a href="#fuel" data-go="fuel">Fuel</a><a href="#coach" data-go="coach">Coach</a><a href="#weather" data-go="weather">Weather</a>
 </div>
 
 <section class="section" id="today"><div class="section-head"><div><div class="eyebrow">Your dashboard</div><h2>Today, not someday.</h2><div class="section-sub" id="todayDate"></div></div><span class="pill good">The long game</span></div>
