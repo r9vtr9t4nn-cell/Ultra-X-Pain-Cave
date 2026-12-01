@@ -393,10 +393,10 @@ function refreshProgressionSummaries(){
   if(!summary||!body)return;
   const title=summary.querySelector('strong'),meta=summary.querySelector('.small');
   if(!title||!meta)return;
-  const lines=body.innerHTML.replace(/<br\\s*\\/?\\s*>/gi,'\\n').replace(/<\\/?b>/gi,'').replace(/<[^>]*>/g,'').split(/\\n/).map(x=>x.trim()).filter(Boolean);
+  const lines=body.innerHTML.replace(/<br\s*\/?\s*>/gi,'\n').replace(/<\/?b>/gi,'').replace(/<[^>]*>/g,'').split(/\n/).map(x=>x.trim()).filter(Boolean);
   let weeklyKm=0,longKm=0;
   for(const line of lines){
-   const match=line.match(/^(Tue|Wed|Fri|Sun) · ([0-9]+(?:\\.[0-9]+)?) km:/);
+   const match=line.match(/^(Tue|Wed|Fri|Sun) · ([0-9]+(?:\.[0-9]+)?) km:/);
    if(!match)continue;
    const km=Number(match[2]);weeklyKm+=km;if(match[1]==='Sun')longKm=km;
   }
