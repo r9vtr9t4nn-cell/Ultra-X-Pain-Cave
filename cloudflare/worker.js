@@ -184,6 +184,7 @@ async function ensureAccountTables(db) {
   )`).run();
   await db.prepare("CREATE INDEX IF NOT EXISTS idx_auth_sessions_user ON auth_sessions(user_id, expires_at)").run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS athlete_state (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, state_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS athlete_race_goals (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, races_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS garmin_connections (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, api_key_ciphertext TEXT NOT NULL, connected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS intervals_connections (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, api_key_ciphertext TEXT NOT NULL, athlete_id TEXT, connected_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`).run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS athlete_garmin_activities (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, activity_id TEXT NOT NULL, activity_name TEXT, activity_type TEXT, start_date TEXT, distance REAL, duration REAL, elevation_gain REAL, average_hr REAL, max_hr REAL, average_speed REAL, average_cadence REAL, max_cadence REAL, calories REAL, imported_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id,activity_id))`).run();
@@ -227,6 +228,33 @@ async function authRoute(request, env, url) {
     const token=(request.headers.get("authorization")||"").slice(7);
     await env.DB.prepare("UPDATE auth_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=?").bind(bytesToB64(await digest(token))).run();
     return response({ok:true});
+  }
+  if(path==="/api/races" && request.method==="GET") {
+    let row=await env.DB.prepare("SELECT races_json FROM athlete_race_goals WHERE user_id=?").bind(user.id).first();
+    if(!row) {
+      const legacy=await env.DB.prepare("SELECT state_json FROM athlete_state WHERE user_id=?").bind(user.id).first();
+      let migrated=[];
+      if(legacy) { try { const old=JSON.parse(legacy.state_json); if(Array.isArray(old.raceGoals)) migrated=old.raceGoals; } catch {} }
+      await env.DB.prepare("INSERT INTO athlete_race_goals (user_id,races_json) VALUES (?,?)").bind(user.id,JSON.stringify(migrated)).run();
+      return response({ok:true,races:migrated});
+    }
+    let races=[]; try { races=JSON.parse(row.races_json); } catch { return response({error:"Saved race goals are unreadable."},500); }
+    return response({ok:true,races:Array.isArray(races)?races:[]});
+  }
+  if(path==="/api/races" && request.method==="PUT") {
+    const raw=await request.text();
+    if(raw.length>100000) return response({error:"Race list is too large."},413);
+    let body; try { body=JSON.parse(raw); } catch { return response({error:"Invalid JSON body."},400); }
+    if(!body || !Array.isArray(body.races) || body.races.length>100) return response({error:"A race list is required (maximum 100)."},400);
+    for(const race of body.races) {
+      if(!race || typeof race!=="object" || Array.isArray(race) || !String(race.name||"").trim() || !Number.isFinite(Number(race.distance)) || Number(race.distance)<=0) return response({error:"Each race needs a name and valid distance."},400);
+    }
+    await env.DB.prepare(`INSERT INTO athlete_race_goals (user_id,races_json,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)
+      ON CONFLICT(user_id) DO UPDATE SET races_json=excluded.races_json,updated_at=CURRENT_TIMESTAMP`)
+      .bind(user.id,JSON.stringify(body.races)).run();
+    const saved=await env.DB.prepare("SELECT races_json FROM athlete_race_goals WHERE user_id=?").bind(user.id).first();
+    let races=[]; try { races=JSON.parse(saved.races_json); } catch { return response({error:"Race save verification failed."},500); }
+    return response({ok:true,races,savedAt:new Date().toISOString()});
   }
   if(path==="/api/state" && request.method==="GET") {
     const row=await env.DB.prepare("SELECT state_json,updated_at FROM athlete_state WHERE user_id=?").bind(user.id).first();
