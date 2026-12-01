@@ -249,9 +249,19 @@ async function authRoute(request, env, url) {
     for(const race of body.races) {
       if(!race || typeof race!=="object" || Array.isArray(race) || !String(race.name||"").trim() || !Number.isFinite(Number(race.distance)) || Number(race.distance)<=0) return response({error:"Each race needs a name and valid distance."},400);
     }
+    const racesJson=JSON.stringify(body.races);
     await env.DB.prepare(`INSERT INTO athlete_race_goals (user_id,races_json,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)
       ON CONFLICT(user_id) DO UPDATE SET races_json=excluded.races_json,updated_at=CURRENT_TIMESTAMP`)
-      .bind(user.id,JSON.stringify(body.races)).run();
+      .bind(user.id,racesJson).run();
+    // Keep the legacy state copy aligned so older clients and recovery paths cannot resurrect deleted races.
+    const legacyState=await env.DB.prepare("SELECT state_json FROM athlete_state WHERE user_id=?").bind(user.id).first();
+    if(legacyState) {
+      try {
+        const state=JSON.parse(legacyState.state_json);
+        state.raceGoals=body.races;
+        await env.DB.prepare("UPDATE athlete_state SET state_json=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(JSON.stringify(state),user.id).run();
+      } catch {}
+    }
     const saved=await env.DB.prepare("SELECT races_json FROM athlete_race_goals WHERE user_id=?").bind(user.id).first();
     let races=[]; try { races=JSON.parse(saved.races_json); } catch { return response({error:"Race save verification failed."},500); }
     return response({ok:true,races,savedAt:new Date().toISOString()});
