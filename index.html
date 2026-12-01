@@ -338,7 +338,7 @@ function renderGarminAnalysis(){
  if(a.kmPrev>0&&a.km7>a.kmPrev*1.3)note+=' The latest 7-day distance is notably higher than the preceding 7 days; check context and recovery before progressing.';
  document.getElementById('gaInterpretation').textContent=note+' Garmin history is one input only; the assessment and recovery trends remain essential.';
 }
-function render(){renderDayCalendar();let now=new Date(),race=parseDate(RACE),days=Math.ceil((race-now.setHours(0,0,0,0))/86400000);document.getElementById('daysLeft').textContent=days;const daysCard=document.getElementById('daysCard');if(daysCard)daysCard.textContent=days;document.getElementById('todayDate').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+function render(){refreshProgressionSummaries();renderDayCalendar();let now=new Date(),race=parseDate(RACE),days=Math.ceil((race-now.setHours(0,0,0,0))/86400000);document.getElementById('daysLeft').textContent=days;const daysCard=document.getElementById('daysCard');if(daysCard)daysCard.textContent=days;document.getElementById('todayDate').textContent=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 let ws=weekStart(new Date()),we=new Date(ws);we.setDate(we.getDate()+7);let acts=data.activities.filter(a=>a.date>=dateISO(ws)&&a.date<dateISO(we));const weekKm=document.getElementById('weekKm');if(weekKm)weekKm.textContent=acts.filter(a=>/run/i.test(a.type)).reduce((s,a)=>s+(+a.distance||0),0).toFixed(1)+' km';const weekSessions=document.getElementById('weekSessions');if(weekSessions)weekSessions.textContent=acts.length;const checkStatus=document.getElementById('checkStatus');if(checkStatus)checkStatus.textContent=data.checks.length?'Logged':'Due';
 let runs=data.activities.filter(a=>/run/i.test(a.type));document.getElementById('totalKm').textContent=runs.reduce((s,a)=>s+(+a.distance||0),0).toFixed(1)+' km';document.getElementById('totalRuns').textContent=runs.length;document.getElementById('longest').textContent=runs.length?Math.max(...runs.map(a=>+a.distance||0)).toFixed(1)+' km':'—';const blockRuns=runs.filter(a=>a.date>='2026-11-30'&&a.date<=dateISO(new Date()));document.getElementById('blockKm').textContent=blockRuns.reduce((s,a)=>s+(+a.distance||0),0).toFixed(1)+' km';document.getElementById('blockRuns').textContent=blockRuns.length;document.getElementById('blockAscent').textContent=Math.round(blockRuns.reduce((s,a)=>s+(+a.elevation||0),0)).toLocaleString('en-GB')+' m';document.getElementById('blockAscent').previousElementSibling.textContent='Run ascent';const blockGym=(data.gym||[]).filter(g=>g.date>='2026-11-30'&&g.date<=dateISO(new Date()));document.getElementById('blockGym').textContent=blockGym.length;const rides=data.activities.filter(a=>/ride|cycling|bike/i.test(a.type||'')&&a.date>='2026-11-30'&&a.date<=dateISO(new Date()));document.getElementById('blockCycleKm').textContent=rides.reduce((s,a)=>s+(+a.distance||0),0).toFixed(1)+' km';document.getElementById('blockRides').textContent=rides.length;const runMinutes=blockRuns.reduce((s,a)=>s+(+a.duration||0),0),cycleMinutes=rides.reduce((s,a)=>s+(+a.duration||0),0),gymMinutes=blockGym.reduce((s,g)=>s+(+g.duration||0),0);const formatTime=m=>Math.floor(m/60)+'h '+Math.round(m%60)+'m';document.getElementById('blockRunTime').textContent=formatTime(runMinutes);document.getElementById('blockCycleTime').textContent=formatTime(cycleMinutes);document.getElementById('blockGymTime').textContent=formatTime(gymMinutes);
 renderWeek();renderActivities();renderChecks();renderGym();renderPredictor();renderGarminRecovery();renderGarminAnalysis();renderRaceGoals()}
@@ -384,6 +384,31 @@ function renderPredictor(){
 const PROGRAM_START='2026-11-30';
 let selectedCalendarDate=dateISO(new Date());
 let calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1,12);
+function refreshProgressionSummaries(){
+ const cards=Array.from(document.querySelectorAll('#plan .progression-carousel > details'));
+ const anchor=parseDate(PROGRAM_START);
+ const format=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+ cards.forEach((card,index)=>{
+  const summary=card.querySelector('summary'),body=Array.from(card.children).find(el=>el.tagName==='DIV'&&el.classList.contains('small'));
+  if(!summary||!body)return;
+  const title=summary.querySelector('strong'),meta=summary.querySelector('.small');
+  if(!title||!meta)return;
+  const lines=body.innerHTML.replace(/<br\\s*\\/?\\s*>/gi,'\\n').replace(/<\\/?b>/gi,'').replace(/<[^>]*>/g,'').split(/\\n/).map(x=>x.trim()).filter(Boolean);
+  let weeklyKm=0,longKm=0;
+  for(const line of lines){
+   const match=line.match(/^(Tue|Wed|Fri|Sun) · ([0-9]+(?:\\.[0-9]+)?) km:/);
+   if(!match)continue;
+   const km=Number(match[2]);weeklyKm+=km;if(match[1]==='Sun')longKm=km;
+  }
+  const start=new Date(anchor);start.setDate(start.getDate()+index*7);
+  const end=new Date(start);end.setDate(end.getDate()+6);
+  const vert=(meta.textContent.match(/[0-9,]+–[0-9,]+ m vert/)||[''])[0];
+  meta.textContent=format(start)+'–'+format(end)+' · '+weeklyKm+' km'+(longKm?' · '+longKm+' km long':'')+(vert?' · '+vert:'');
+  card.dataset.weekStart=dateISO(start);
+  card.dataset.plannedKm=String(weeklyKm);
+ });
+ if(cards.length!==22)console.warn('Training progression expected 22 weeks; found',cards.length);
+}
 function basePlannedForDay(iso){
  const d=parseDate(iso),start=parseDate(PROGRAM_START),delta=Math.floor((d-start)/86400000),day=d.getDay();
  if(delta<0)return {title:'No scheduled session',kind:'Preparation',distance:'',pace:'',hr:'',rpe:'',elevation:'',detail:'The structured 22-week plan starts on 30 November 2026. Keep activity comfortable before then.'};
