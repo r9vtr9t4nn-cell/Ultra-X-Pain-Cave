@@ -424,7 +424,7 @@ export default {
 async function routeRequest(request,env) {
     const url=new URL(request.url);
     if(url.pathname==="/health" && request.method==="GET") return response({ok:true,service:"The Long Game account service"});
-    if(url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/account/garmin/") || url.pathname.startsWith("/api/account/intervals/") || url.pathname==="/api/state") {
+    if(url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/account/garmin/") || url.pathname.startsWith("/api/account/intervals/") || url.pathname==="/api/state" || url.pathname==="/api/races") {
       try { return await authRoute(request,env,url); }
       catch(error) { console.error("Account service error",error); return response({error:"Account service error",detail:String(error?.message||error||"Unknown error").slice(0,500)},500); }
     }
