@@ -170,6 +170,20 @@ async function authenticatedUser(request, env) {
   if(row) await env.DB.prepare("UPDATE auth_sessions SET last_seen_at=CURRENT_TIMESTAMP WHERE token_hash=?").bind(tokenHash).run();
   return row||null;
 }
+async function raceDatabase(db) {
+  // Prefer a read-after-write D1 session, but remain compatible with bindings
+  // or runtimes where sessions are unavailable.
+  try {
+    if (typeof db.withSession === "function") {
+      const session = db.withSession("first-primary");
+      await session.prepare("SELECT 1 AS ready").first();
+      return session;
+    }
+  } catch (error) {
+    console.warn("D1 primary session unavailable; using the database binding directly.", error);
+  }
+  return db;
+}
 async function ensureAccountTables(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -231,7 +245,7 @@ async function authRoute(request, env, url) {
   }
   if(path==="/api/races" && request.method==="GET") {
     // Start on D1 primary so a refresh cannot read a lagging replica after a successful save.
-    const raceDb=env.DB.withSession("first-primary");
+    const raceDb=await raceDatabase(env.DB);
     let row=await raceDb.prepare("SELECT races_json FROM athlete_race_goals WHERE user_id=?").bind(user.id).first();
     let races=[];
     if(row) {
@@ -255,7 +269,7 @@ async function authRoute(request, env, url) {
     return response({ok:true,races});
   }
   if(path==="/api/races" && request.method==="PUT") {
-    const raceDb=env.DB.withSession("first-primary");
+    const raceDb=await raceDatabase(env.DB);
     const raw=await request.text();
     if(raw.length>100000) return response({error:"Race list is too large."},413);
     let body; try { body=JSON.parse(raw); } catch { return response({error:"Invalid JSON body."},400); }
@@ -281,7 +295,8 @@ async function authRoute(request, env, url) {
     return response({ok:true,races,savedAt:new Date().toISOString()});
   }
   if(path==="/api/state" && request.method==="GET") {
-    const row=await env.DB.prepare("SELECT state_json,updated_at FROM athlete_state WHERE user_id=?").bind(user.id).first();
+    const stateDb=await raceDatabase(env.DB);
+    const row=await stateDb.prepare("SELECT state_json,updated_at FROM athlete_state WHERE user_id=?").bind(user.id).first();
     let state={};
     if(row) { try { state=JSON.parse(row.state_json); } catch { return response({error:"Saved athlete data is unreadable."},500); } }
     return response({ok:true,state,updatedAt:row?.updated_at||null});
