@@ -230,9 +230,9 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function dateISO(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function parseDate(s){return new Date(s+'T12:00:00')}
 function weekStart(d){let x=new Date(d);x.setHours(12,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
-const GARMIN_WORKER_DEFAULT='https://the-long-game-strava.r9vtr9t4nn.workers.dev';
+const GARMIN_WORKER_DEFAULT='https://the-long-game-friend.r9vtr9t4nn.workers.dev';
 const GARMIN_WORKER_KEY='longgame-garmin-worker-url';
-let GARMIN_WORKER=(()=>{try{return localStorage.getItem(GARMIN_WORKER_KEY)||GARMIN_WORKER_DEFAULT}catch(e){return GARMIN_WORKER_DEFAULT}})();
+let GARMIN_WORKER=GARMIN_WORKER_DEFAULT; try{localStorage.setItem(GARMIN_WORKER_KEY,GARMIN_WORKER_DEFAULT)}catch(e){}
 const workerUrlInput=document.getElementById('garminWorkerUrl');
 if(workerUrlInput)workerUrlInput.value=GARMIN_WORKER;
 const GARMIN_PASSCODE_KEY='longgame-garmin-app-passcode';
