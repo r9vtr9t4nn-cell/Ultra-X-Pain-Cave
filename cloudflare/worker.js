@@ -230,18 +230,32 @@ async function authRoute(request, env, url) {
     return response({ok:true});
   }
   if(path==="/api/races" && request.method==="GET") {
-    let row=await env.DB.prepare("SELECT races_json FROM athlete_race_goals WHERE user_id=?").bind(user.id).first();
-    if(!row) {
-      const legacy=await env.DB.prepare("SELECT state_json FROM athlete_state WHERE user_id=?").bind(user.id).first();
+    // Start on D1 primary so a refresh cannot read a lagging replica after a successful save.
+    const raceDb=env.DB.withSession("first-primary");
+    let row=await raceDb.prepare("SELECT races_json FROM athlete_race_goals WHERE user_id=?").bind(user.id).first();
+    let races=[];
+    if(row) {
+      try { races=JSON.parse(row.races_json); } catch { return response({error:"Saved race goals are unreadable."},500); }
+      if(!Array.isArray(races)) races=[];
+    }
+    // Recover legacy race goals if the dedicated row is missing OR empty.
+    if(!races.length) {
+      const legacy=await raceDb.prepare("SELECT state_json FROM athlete_state WHERE user_id=?").bind(user.id).first();
       let migrated=[];
       if(legacy) { try { const old=JSON.parse(legacy.state_json); if(Array.isArray(old.raceGoals)) migrated=old.raceGoals; } catch {} }
-      await env.DB.prepare("INSERT INTO athlete_race_goals (user_id,races_json) VALUES (?,?)").bind(user.id,JSON.stringify(migrated)).run();
-      return response({ok:true,races:migrated});
+      if(migrated.length) {
+        await raceDb.prepare(`INSERT INTO athlete_race_goals (user_id,races_json,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)
+          ON CONFLICT(user_id) DO UPDATE SET races_json=excluded.races_json,updated_at=CURRENT_TIMESTAMP`)
+          .bind(user.id,JSON.stringify(migrated)).run();
+        races=migrated;
+      } else if(!row) {
+        await raceDb.prepare("INSERT INTO athlete_race_goals (user_id,races_json) VALUES (?,?)").bind(user.id,"[]").run();
+      }
     }
-    let races=[]; try { races=JSON.parse(row.races_json); } catch { return response({error:"Saved race goals are unreadable."},500); }
-    return response({ok:true,races:Array.isArray(races)?races:[]});
+    return response({ok:true,races});
   }
   if(path==="/api/races" && request.method==="PUT") {
+    const raceDb=env.DB.withSession("first-primary");
     const raw=await request.text();
     if(raw.length>100000) return response({error:"Race list is too large."},413);
     let body; try { body=JSON.parse(raw); } catch { return response({error:"Invalid JSON body."},400); }
@@ -250,7 +264,7 @@ async function authRoute(request, env, url) {
       if(!race || typeof race!=="object" || Array.isArray(race) || !String(race.name||"").trim() || !Number.isFinite(Number(race.distance)) || Number(race.distance)<=0) return response({error:"Each race needs a name and valid distance."},400);
     }
     const racesJson=JSON.stringify(body.races);
-    await env.DB.prepare(`INSERT INTO athlete_race_goals (user_id,races_json,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)
+    await raceDb.prepare(`INSERT INTO athlete_race_goals (user_id,races_json,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)
       ON CONFLICT(user_id) DO UPDATE SET races_json=excluded.races_json,updated_at=CURRENT_TIMESTAMP`)
       .bind(user.id,racesJson).run();
     // Keep the legacy state copy aligned so older clients and recovery paths cannot resurrect deleted races.
