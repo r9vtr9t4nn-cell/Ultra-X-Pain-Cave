@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS athlete_state (
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Race goals are stored separately so race-calendar recovery can be verified
+-- without rewriting the rest of the athlete state document.
+CREATE TABLE IF NOT EXISTS athlete_race_goals (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  races_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Garmin API credentials are encrypted by the Worker before storage.
 -- Never return encrypted credentials or decrypted keys to the browser.
 CREATE TABLE IF NOT EXISTS garmin_connections (
