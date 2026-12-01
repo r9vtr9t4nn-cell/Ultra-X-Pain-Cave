@@ -88,6 +88,10 @@ html,body{min-height:100%;width:100%;overflow-x:hidden}
   .shell{max-width:1240px}
   .nav{position:sticky;top:0}
 }
+
+/* Final visibility override: legacy section styles use !important */
+.section:not(.active){display:none!important}
+.section.active{display:block!important}
 </style>
 </head>
 <body><div class="shell">
