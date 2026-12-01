@@ -276,7 +276,7 @@ async function authRoute(request, env, url) {
         await env.DB.prepare("UPDATE athlete_state SET state_json=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?").bind(JSON.stringify(state),user.id).run();
       } catch {}
     }
-    const saved=await env.DB.prepare("SELECT races_json FROM athlete_race_goals WHERE user_id=?").bind(user.id).first();
+    const saved=await raceDb.prepare("SELECT races_json FROM athlete_race_goals WHERE user_id=?").bind(user.id).first();
     let races=[]; try { races=JSON.parse(saved.races_json); } catch { return response({error:"Race save verification failed."},500); }
     return response({ok:true,races,savedAt:new Date().toISOString()});
   }
