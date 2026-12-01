@@ -61,7 +61,7 @@ async function ensureTables(db) {
 async function getGarminToken(env, apiKey = env.GARMIN_PERSONAL_API_KEY) {
   const res=await fetch(TOKEN_URL,{method:"POST",headers:{Authorization:"ApiKey "+apiKey,Accept:"*/*"}});
   const body=await res.text();
-  if(!res.ok) throw new Error("Garmin token request failed ("+res.status+"). Check that the Personal API key is valid and has not expired.");
+  if(!res.ok) { console.error("Garmin token endpoint rejected request", {status:res.status,statusText:res.statusText}); throw new Error("Garmin token request failed ("+res.status+"). Check that the Personal API key is valid and has not expired."); }
   const token=body.trim().replace(/^"|"$/g,"");
   if(!token) throw new Error("Garmin did not return an access token.");
   return token;
