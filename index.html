@@ -52,12 +52,52 @@ html,body{min-height:100%;width:100%;overflow-x:hidden}
 #accountGate .gate-primary{width:100%;background:var(--accent,#b6e2a1);color:#172014;font-weight:700}
 #accountGate .gate-muted{background:transparent;color:inherit;text-decoration:underline}
 #accountGate .gate-note{font-size:13px;opacity:.75;line-height:1.5}
+
+/* Mobile-first navigation refresh */
+.mobile-dock{display:none}
+.mobile-more{display:none}
+@media(max-width:700px){
+  .shell{padding:0 14px calc(92px + var(--safe))}
+  .top{padding:12px 0 10px}
+  .top .status{font-size:9px;letter-spacing:.06em}
+  .hero{min-height:0;padding:18px 0 16px}
+  .hero h1{font-size:clamp(34px,10vw,48px);margin:8px 0}
+  .hero p{font-size:12px;max-width:330px}
+  .race-line{gap:18px;margin-top:12px}
+  .metric strong{font-size:20px}
+  .metric span{font-size:8px;letter-spacing:.08em}
+  .nav{display:none}
+  .section{padding:18px 0;scroll-margin-top:12px}
+  .section-head{align-items:center;margin-bottom:12px}
+  .section h2{font-size:24px}
+  .card{padding:13px;border-radius:15px}
+  .mobile-dock{position:fixed;z-index:100;left:10px;right:10px;bottom:calc(8px + var(--safe));display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:7px;background:#171a1ded;border:1px solid #393943;border-radius:19px;box-shadow:0 8px 32px #0009;backdrop-filter:blur(18px)}
+  .mobile-dock a,.mobile-dock button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;border:0;border-radius:12px;background:transparent;color:var(--muted);text-decoration:none;font-size:9px;line-height:1.2}
+  .mobile-dock .dock-icon{font-size:18px;line-height:1.2}
+  .mobile-dock a.active,.mobile-dock button.active{background:var(--panel2);color:var(--accent)}
+  .mobile-more{position:fixed;z-index:99;left:10px;right:10px;bottom:calc(82px + var(--safe));display:none;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px;background:#171a1df7;border:1px solid #393943;border-radius:17px;box-shadow:0 8px 32px #0009}
+  .mobile-more.open{display:grid}
+  .mobile-more a{padding:11px 8px;border-radius:10px;background:var(--panel2);color:var(--ink);text-decoration:none;text-align:center;font-size:12px}
+  .mobile-more a:active{color:var(--accent)}
+}
 </style>
 </head>
 <body><div class="shell">
 <header class="top"><div class="brand">The Long Game</div><div class="status">Personal endurance project <span id="saveState">· On this device</span></div></header>
 <section class="hero"><div class="eyebrow">Built for the miles ahead</div><h1>THE LONG<br>GAME.</h1><p>A considered approach to getting stronger, going further and arriving ready. One week at a time.</p><div class="race-line"><div class="metric"><strong>110 km</strong><span>Goal distance</span></div><div class="metric"><strong>01 May 2027</strong><span>Race day · Ultra X Scotland</span></div><div class="metric"><strong id="daysLeft">—</strong><span>Days to go</span></div></div></section>
 <nav class="nav" aria-label="Main navigation"><a href="#plan" data-go="plan">▦<span>Plan</span></a><a href="#routes" data-go="routes">⌁<span>Routes</span></a><a class="active" href="#today" data-go="today">⌂<span>Today</span></a><a href="#gym" data-go="gym">▤<span>Gym</span></a><a href="#checkin" data-go="checkin">♡<span>Recovery</span></a><a href="#fuel" data-go="fuel">♨<span>Fuel</span></a><a href="#coach" data-go="coach">✦<span>Coach</span></a><a href="#weather" data-go="weather">☁<span>Weather</span></a><a href="#predictor" data-go="predictor">◷<span>Predict</span></a><a href="#training" data-go="training">＋<span>Runs</span></a><a href="#performance" data-go="performance">⌁<span>History</span></a></nav>
+
+<nav class="mobile-dock" aria-label="Quick navigation">
+<a href="#today" data-go="today"><span class="dock-icon">⌂</span>Today</a>
+<a href="#plan" data-go="plan"><span class="dock-icon">▦</span>Plan</a>
+<a href="#checkin" data-go="checkin"><span class="dock-icon">♡</span>Recovery</a>
+<a href="#training" data-go="training"><span class="dock-icon">＋</span>Runs</a>
+<button type="button" id="mobileMoreToggle" aria-expanded="false"><span class="dock-icon">•••</span>More</button>
+</nav>
+<div class="mobile-more" id="mobileMoreMenu" aria-label="More sections">
+<a href="#gym" data-go="gym">Gym</a><a href="#routes" data-go="routes">Routes</a><a href="#fuel" data-go="fuel">Fuel</a><a href="#coach" data-go="coach">Coach</a><a href="#weather" data-go="weather">Weather</a><a href="#predictor" data-go="predictor">Predict</a><a href="#performance" data-go="performance">History</a>
+</div>
+
 <section class="section" id="today"><div class="section-head"><div><div class="eyebrow">Your dashboard</div><h2>Today, not someday.</h2><div class="section-sub" id="todayDate"></div></div><span class="pill good">The long game</span></div>
 <div class="card" id="dailyCalendar" style="margin-bottom:12px">
 <div class="card-label">Training calendar</div>
@@ -711,8 +751,10 @@ function renderAdaptiveTraining(){const el=document.getElementById('adaptiveTrai
 document.getElementById('recoveryInsights').parentElement.addEventListener('click',e=>{const b=e.target.closest('[data-adaptive-apply]');if(b){const date=b.dataset.adaptiveApply,d=adaptiveTrainingDecision();if(!d.target||d.target.date!==date){toast('Proposal changed; review the latest recommendation.');render();return;}if(!confirm('Approve this change to '+date+'?'))return;data.adaptiveOverrides??={};data.adaptiveOverrides[date]=d.target.override;save();selectedCalendarDate=date;render();renderDayCalendar();toast('Training calendar adjusted');return;}if(e.target.closest('[data-adaptive-dismiss]'))toast('Original training plan retained');});
 function renderChecks(){renderRecoveryInsights();renderAdaptiveTraining();document.getElementById('checkHistory').innerHTML='<div class="card-label">Recent check-ins</div>'+(data.checks.length?data.checks.slice(0,7).map(x=>`<div class="logitem"><div><strong>${esc(x.date)} · Energy ${esc(x.energy||'—')} / Soreness ${esc(x.soreness||'—')}</strong><div class="small">${x.pain?'<div class="small">Pain: '+esc(x.pain)+'</div>':''}</div></div>`).join(''):'<div class="empty">No check-ins recorded.</div>')}
 function showLog(){document.getElementById('logForm').style.display='block';document.getElementById('aDate').value=dateISO(new Date());document.getElementById('logForm').scrollIntoView({behavior:'smooth',block:'start'})}
-function updateActiveNav(){var id=(location.hash||'#today').slice(1);document.querySelectorAll('.nav [data-go]').forEach(function(a){a.classList.toggle('active',a.getAttribute('data-go')===id);});}
-window.addEventListener('hashchange',updateActiveNav);
+function updateActiveNav(){var id=(location.hash||'#today').slice(1);document.querySelectorAll('[data-go]').forEach(function(a){a.classList.toggle('active',a.getAttribute('data-go')===id);});}
+window.addEventListener('hashchange',function(){updateActiveNav();var menu=document.getElementById('mobileMoreMenu'),toggle=document.getElementById('mobileMoreToggle');if(menu)menu.classList.remove('open');if(toggle)toggle.setAttribute('aria-expanded','false');});
+var moreToggle=document.getElementById('mobileMoreToggle');
+if(moreToggle)moreToggle.addEventListener('click',function(){var menu=document.getElementById('mobileMoreMenu'),open=menu.classList.toggle('open');moreToggle.classList.toggle('active',open);moreToggle.setAttribute('aria-expanded',String(open));});
 updateActiveNav();
 
 function coachSnapshot(){let p=data.profile||{},recent=[...data.activities].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,10),gym=[...(data.gym||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5),checks=[...(data.checks||[])].slice(-5);return [
