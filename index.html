@@ -80,6 +80,14 @@ html,body{min-height:100%;width:100%;overflow-x:hidden}
   .mobile-more a{padding:11px 8px;border-radius:10px;background:var(--panel2);color:var(--ink);text-decoration:none;text-align:center;font-size:12px}
   .mobile-more a:active{color:var(--accent)}
 }
+
+/* True page-style section navigation: only the selected workspace is shown */
+.section{display:none}
+.section.active{display:block}
+@media(min-width:701px){
+  .shell{max-width:1240px}
+  .nav{position:sticky;top:0}
+}
 </style>
 </head>
 <body><div class="shell">
@@ -751,7 +759,7 @@ function renderAdaptiveTraining(){const el=document.getElementById('adaptiveTrai
 document.getElementById('recoveryInsights').parentElement.addEventListener('click',e=>{const b=e.target.closest('[data-adaptive-apply]');if(b){const date=b.dataset.adaptiveApply,d=adaptiveTrainingDecision();if(!d.target||d.target.date!==date){toast('Proposal changed; review the latest recommendation.');render();return;}if(!confirm('Approve this change to '+date+'?'))return;data.adaptiveOverrides??={};data.adaptiveOverrides[date]=d.target.override;save();selectedCalendarDate=date;render();renderDayCalendar();toast('Training calendar adjusted');return;}if(e.target.closest('[data-adaptive-dismiss]'))toast('Original training plan retained');});
 function renderChecks(){renderRecoveryInsights();renderAdaptiveTraining();document.getElementById('checkHistory').innerHTML='<div class="card-label">Recent check-ins</div>'+(data.checks.length?data.checks.slice(0,7).map(x=>`<div class="logitem"><div><strong>${esc(x.date)} · Energy ${esc(x.energy||'—')} / Soreness ${esc(x.soreness||'—')}</strong><div class="small">${x.pain?'<div class="small">Pain: '+esc(x.pain)+'</div>':''}</div></div>`).join(''):'<div class="empty">No check-ins recorded.</div>')}
 function showLog(){document.getElementById('logForm').style.display='block';document.getElementById('aDate').value=dateISO(new Date());document.getElementById('logForm').scrollIntoView({behavior:'smooth',block:'start'})}
-function updateActiveNav(){var id=(location.hash||'#today').slice(1);document.querySelectorAll('[data-go]').forEach(function(a){a.classList.toggle('active',a.getAttribute('data-go')===id);});}
+function updateActiveNav(){var id=(location.hash||'#today').slice(1);if(!document.getElementById(id)||!document.getElementById(id).classList.contains('section'))id='today';document.querySelectorAll('.section').forEach(function(section){section.classList.toggle('active',section.id===id);});document.querySelectorAll('[data-go]').forEach(function(a){a.classList.toggle('active',a.getAttribute('data-go')===id);});}
 window.addEventListener('hashchange',function(){updateActiveNav();var menu=document.getElementById('mobileMoreMenu'),toggle=document.getElementById('mobileMoreToggle');if(menu)menu.classList.remove('open');if(toggle)toggle.setAttribute('aria-expanded','false');});
 var moreToggle=document.getElementById('mobileMoreToggle');
 if(moreToggle)moreToggle.addEventListener('click',function(){var menu=document.getElementById('mobileMoreMenu'),open=menu.classList.toggle('open');moreToggle.classList.toggle('active',open);moreToggle.setAttribute('aria-expanded',String(open));});
