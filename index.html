@@ -731,11 +731,17 @@ function renderRecoveryInsights(){
 }
 function adaptiveTrainingDecision(){
  const today=dateISO(new Date());
-  const byDate=new Map();(data.checks||[]).filter(x=>x.date<=today).sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{if(!byDate.has(x.date))byDate.set(x.date,x)});
-  const recent=Array.from(byDate.values()).slice(0,3);
+ const byDate=new Map();
+ (data.checks||[]).filter(x=>x.date<=today).sort((a,b)=>b.date.localeCompare(a.date)).forEach(x=>{if(!byDate.has(x.date))byDate.set(x.date,x)});
+ const recent=Array.from(byDate.values()).slice(0,7);
  const energy=x=>parseFloat(x.energy),soreness=x=>parseFloat(x.soreness);
-  const reportsPain=x=>{const p=String(x.pain||'').trim().toLowerCase();return !!p&&!/^(none|no|no pain|no soreness|nothing|nothing is sore|nothing sore|n\/a|na|all good|no issues|no niggles)[.!\s]*$/.test(p)};
-  const hasPain=recent.some(reportsPain);
+ const reportsPain=x=>{const p=String(x.pain||'').trim().toLowerCase();return !!p&&!/^(none|no|no pain|no soreness|nothing|nothing is sore|nothing sore|n\/a|na|all good|no issues|no niggles)[.!\s]*$/.test(p)};
+ const painChecks=recent.filter(reportsPain);
+ const hasRecentPain=painChecks.length>0;
+ const latestPain=painChecks[0]||null;
+ const painDaysAgo=latestPain?Math.round((new Date(today+'T12:00:00')-new Date(latestPain.date+'T12:00:00'))/86400000):null;
+ const recentPainClearance=hasRecentPain&&painDaysAgo<=3;
+ const severeSymptoms=recent.some(x=>soreness(x)>=5||energy(x)<=1);
  const repeatedPoor=recent.length>=2&&recent.filter(x=>(energy(x)>0&&energy(x)<=2)||soreness(x)>=4).length>=2;
  const g=garminRecoverySnapshot();
  const hrvLow=!!(g&&g.hrvLatest!==null&&g.hrvBaseline!==null&&g.hrvLatest<g.hrvBaseline*.9);
@@ -744,13 +750,17 @@ function adaptiveTrainingDecision(){
  const flags=[hrvLow,rhrHigh,sleepLow].filter(Boolean).length;
  const future=[];
  for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),plan=basePlannedForDay(iso);const done=data.activities.some(a=>a.date===iso&&/run/i.test(a.type||''));const overridden=!!((data.adaptiveOverrides||{})[iso]);if(plan.kind==='Run'&&!done&&!overridden)future.push({date:iso,plan:plan});}
- if(recent.length<2)return {status:'waiting',title:'Building your readiness picture',message:'Log at least two recent check-ins. Garmin trends are considered where available, but the app waits for repeated signals rather than reacting to one reading.',target:null};
- if(hasPain||severeSymptoms||(repeatedPoor&&flags>=1)){
-  let message='Prioritise recovery. Your check-ins indicate pain or significant fatigue. Do not push through symptoms; rest or seek appropriate clinical advice if pain is unusual, worsening, or affects normal movement.';
+ if(recent.length<2)return {status:'waiting',title:'Building your readiness picture',message:'Log at least two recent daily check-ins. The app reviews the last seven days and looks for patterns rather than relying on one score.',target:null};
+ if(recentPainClearance){return {status:'red',title:'Pain recently reported · remain cautious',message:'You reported pain '+(painDaysAgo===0?'today':painDaysAgo+' day(s) ago')+'. A later pain-free check-in does not automatically clear it. Keep impact and intensity conservative; only resume normal running when the pain has settled and normal movement is comfortable. Seek clinical advice if it is unusual, worsening or affects movement.',target:null};}
+ if(severeSymptoms||(repeatedPoor&&flags>=1)){
+  let message='Prioritise recovery. Your recent check-ins show significant fatigue or a combination of repeated fatigue and Garmin warning trends. Do not push through symptoms; rest or seek appropriate clinical advice if symptoms are unusual, worsening, or affect normal movement.';
   let target=null;
-  if(!hasPain&&!severeSymptoms&&future.length){const t=future[0],match=String(t.plan.distance||'').match(/[0-9]+(\.[0-9]+)?/),km=match?Number(match[0]):0;if(km>0){const reduced=Math.max(2,Math.round(km*.8*10)/10);message+=' The combined fatigue signals also support reducing the next run from '+t.plan.distance+' to '+reduced.toFixed(1)+' km at easy effort.';target={date:t.date,plan:t.plan,override:{title:'Easy recovery run · adapted',kind:'Run',distance:reduced.toFixed(1)+' km',pace:'Easy, conversational',hr:'Z1–Z2; effort-led',rpe:'2–3 / 10',elevation:'No climbing target',detail:'Reduced because repeated check-ins and Garmin trends suggest accumulated fatigue. Keep this easy and stop if symptoms worsen.',reason:'Repeated low energy/high soreness with Garmin warning signal'}};}}
+  if(!severeSymptoms&&future.length){const t=future[0],match=String(t.plan.distance||'').match(/[0-9]+(\.[0-9]+)?/),km=match?Number(match[0]):0;if(km>0){const reduced=Math.max(2,Math.round(km*.8*10)/10);message+=' The combined fatigue signals support reducing the next run from '+t.plan.distance+' to '+reduced.toFixed(1)+' km at easy effort.';target={date:t.date,plan:t.plan,override:{title:'Easy recovery run · adapted',kind:'Run',distance:reduced.toFixed(1)+' km',pace:'Easy, conversational',hr:'Z1–Z2; effort-led',rpe:'2–3 / 10',elevation:'No climbing target',detail:'Reduced because repeated check-ins and Garmin trends suggest accumulated fatigue. Keep this easy and stop if symptoms worsen.',reason:'Repeated low energy/high soreness with Garmin warning signal'}};}}
   return {status:'red',title:'Prioritise recovery',message:message,target:target};
  }
+ if(repeatedPoor||flags>=1||recent.some(x=>(energy(x)>0&&energy(x)<=2)||soreness(x)>=4))return {status:'amber',title:'Modify if needed',message:'There is a warning sign in your recent seven-day check-ins or Garmin trends. Keep the planned session effort-led; consider shortening it or reducing intensity if you feel below par. One isolated metric alone does not trigger a calendar change.',target:null};
+ return {status:'green',title:'Follow the plan',message:'Your recent daily check-ins and available recovery trends show no strong warning signal. Follow the planned session as written, while continuing to monitor how you feel. Progression comes from the training plan, not from a good recovery score.',target:null};
+}
  if(recent.some(x=>(energy(x)>0&&energy(x)<=2)||soreness(x)>=4)||flags>=1)return {status:'amber',title:'Modify if needed',message:'There is a warning sign in your recent check-ins or Garmin trends. Keep the planned session effort-led; consider shortening it or reducing intensity if you feel below par. One metric alone does not trigger a calendar change.',target:null};
  return {status:'green',title:'Follow the plan',message:'Your recent check-ins and available recovery trends show no strong warning signal. Follow the planned session as written. Progression comes from the training plan, not from a good recovery score.',target:null};
 }
