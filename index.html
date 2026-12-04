@@ -89,6 +89,14 @@ html,body{min-height:100%;width:100%;overflow-x:hidden}
   .nav{position:sticky;top:0}
 }
 
+/* iOS form zoom + narrow recovery layout fix */
+@media(max-width:700px){
+  input,select,textarea,button{font-size:16px!important}
+  .section,.section-head,.card,.grid,.two,.field,form{min-width:0;max-width:100%}
+  .field textarea,.field input,.field select{display:block;width:100%;max-width:100%;box-sizing:border-box}
+  #checkin .grid{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #checkin .grid>.card{min-width:0;width:100%}
+}
 /* Final visibility override: legacy section styles use !important */
 .section:not(.active){display:none!important}
 .section.active{display:block!important}
