@@ -114,6 +114,21 @@ html,body{max-width:100%;overflow-x:hidden}
 html,body{overflow-x:clip!important;max-width:100%!important}
 .shell{width:100%;max-width:1240px;min-width:0;overflow-x:clip}
 @media(max-width:700px){#checkin,#checkin>*{min-width:0;max-width:100%;box-sizing:border-box}}
+/* Hard reset Recovery to a single full-width mobile column */
+@media(max-width:700px){
+ html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important}
+ .shell{width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:hidden!important}
+ #checkin{display:block!important;float:none!important;position:relative!important;left:auto!important;right:auto!important;transform:none!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;box-sizing:border-box!important}
+ #checkin>*{float:none!important;position:relative!important;left:auto!important;right:auto!important;transform:none!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+ #checkin .section-head{display:block!important}
+ #checkin .card{display:block!important;float:none!important;width:100%!important;max-width:100%!important;min-width:0!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box!important}
+ #checkin .grid,#checkin .two{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;max-width:100%!important}
+ #checkin .grid>.card{width:100%!important;min-width:0!important}
+ #checkin .adaptive-legend{display:grid!important;grid-template-columns:minmax(0,1fr)!important}
+ #checkin .adaptive-legend>div{display:flex!important;align-items:flex-start;gap:8px}
+ #checkin .adaptive-legend .small{flex:1;min-width:0;overflow-wrap:anywhere}
+ #checkin textarea,#checkin select{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+}
 /* Final visibility override: legacy section styles use !important */
 .section:not(.active){display:none!important}
 .section.active{display:block!important}
