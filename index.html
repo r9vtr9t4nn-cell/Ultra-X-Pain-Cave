@@ -390,11 +390,29 @@ function renderDayCalendar(){
  const metrics=[['Distance',plan.distance||'—'],['Pace',plan.pace||'—'],['Heart rate',plan.hr||'—'],['Effort (RPE)',plan.rpe||'—'],['Elevation',plan.elevation||'—']];
  const completed=data.activities.find(a=>a.plannedDate===selectedCalendarDate);
  const plannedControl=plan.kind==='Run'?(completed?'<div class="note">Run marked complete · Actual distance: '+(+completed.distance||0).toFixed(2)+' km</div><button class="btn" data-undo-planned="'+esc(completed.id)+'">Undo completion</button>':'<div class="card" style="margin-top:12px"><div class="card-label">Complete this planned run</div><div class="field"><label for="plannedActualKm">Actual distance completed (km)</label><input id="plannedActualKm" type="number" min="0.1" max="200" step="0.01" value="'+esc((String(plan.distance).match(/[0-9]+(?:\\.[0-9]+)?/)||[''])[0])+'" placeholder="Enter actual km"></div><button class="btn primary" data-complete-planned="'+selectedCalendarDate+'">✓ Mark run complete</button><div class="small">Enter the distance you actually ran. It will count towards your weekly and total mileage.</div></div>'):'';
- const coachAdjustment=selectedCalendarDate==='2026-12-13'?'<div class="card" style="margin-top:12px"><div class="card-label">Coach adjustment · 13 December</div><div class="small">Replace the original 18 km long run with a 12 km easy trail run. No make-up mileage or separate elevation target.</div><button class="btn primary" data-apply-dec13-adjustment>Apply 12 km adjustment</button></div>':'';
+ const adjustable=plan.kind==='Run'&&!completed&&selectedCalendarDate>=dateISO(new Date());
+ const plannedKm=Number((String(plan.distance).match(/[0-9]+(?:\\.[0-9]+)?/)||[])[0])||'';
+ const coachAdjustment=adjustable?'<details class="card" style="margin-top:12px"><summary style="cursor:pointer;color:var(--accent);font-weight:700">↻ Adjust this workout</summary><div class="small" style="margin:8px 0">Change this planned run without altering completed sessions or the rest of your plan.</div><div class="field"><label for="adjustWorkoutKm">New distance (km)</label><input id="adjustWorkoutKm" type="number" min="0.1" max="200" step="0.1" value="'+plannedKm+'"></div><div class="field"><label for="adjustWorkoutDetail">Workout instructions</label><textarea id="adjustWorkoutDetail">'+esc(plan.detail)+'</textarea></div><button class="btn primary" style="margin-top:8px" data-save-workout-adjust="'+selectedCalendarDate+'">Apply workout adjustment</button></details>':'';
  const syncControl=plan.kind==='Run'?'<div class="card" style="margin-top:12px"><div class="card-label">Workout calendar sync</div><div class="small">Send only this workout to Intervals.icu. Garmin Connect can then publish it to your watch.</div><button class="btn primary" style="margin-top:10px" data-sync-selected-session="'+selectedCalendarDate+'">↗ Sync this workout to Garmin</button></div>':'';
  document.getElementById('selectedDayDetail').innerHTML='<div class="two">'+metrics.map(x=>'<div style="padding:8px 0"><div class="card-label">'+x[0]+'</div><strong>'+esc(x[1])+'</strong></div>').join('')+'</div><p class="small" style="white-space:pre-line;margin-top:8px">'+esc(plan.detail)+'</p>'+(plan.kind==='Run'&&plan.title.toLowerCase().includes('long')?'<div class="note">Fuelling practice: start early, practise your planned carbohydrate intake progressively, and test the gels, drink and food you intend to use on race day.</div>':'')+plannedControl+coachAdjustment+syncControl+'<div style="margin-top:12px"><div class="card-label">What you actually did</div>'+(actual||'<div class="small">No activity logged for this date yet.</div>')+'</div>';
 }
 document.getElementById('selectedDayDetail').addEventListener('click',async e=>{
+ const saveAdjustment=e.target.closest('[data-save-workout-adjust]');
+ if(saveAdjustment){
+  const iso=saveAdjustment.dataset.saveWorkoutAdjust;
+  const km=Number(document.getElementById('adjustWorkoutKm')?.value);
+  const detail=(document.getElementById('adjustWorkoutDetail')?.value||'').trim();
+  if(!Number.isFinite(km)||km<=0||km>200){toast('Enter a valid distance in kilometres');return}
+  if(iso<dateISO(new Date())){toast('Past sessions cannot be adjusted');return}
+  const original=plannedForDay(iso);
+  data.adaptiveOverrides??={};
+  data.adaptiveOverrides[iso]={...original,title:original.title,kind:'Run',distance:km+' km',detail:detail||original.detail,reason:'Workout adjusted and approved in the training calendar'};
+  save();
+  renderWeek();
+  renderDayCalendar();
+  toast('Workout adjustment saved to your calendar');
+  return;
+ }
  const applyAdjustment=e.target.closest('[data-apply-dec13-adjustment]');
  if(applyAdjustment){data.adaptiveOverrides??={};data.adaptiveOverrides['2026-12-13']={title:'Long trail run',kind:'Run',distance:'12 km',pace:'Terrain-dependent; no fixed pace',hr:'Z1–Z2 (≤150 bpm)',rpe:'3–4 / 10',elevation:'No separate target',reason:'Reduced after a disrupted training week; no make-up mileage',detail:'12 km easy trail run. Stay in Z1–Z2 (≤150 bpm), RPE 3–4/10. Choose comfortable trails, hike steep climbs, practise fuelling. Do not chase an elevation target.'};save();render();selectedCalendarDate='2026-12-13';renderDayCalendar();toast('Sunday adjusted to 12 km');return}
  const syncSelected=e.target.closest('[data-sync-selected-session]');
