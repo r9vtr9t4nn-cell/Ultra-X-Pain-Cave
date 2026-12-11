@@ -380,7 +380,7 @@ function actualForDay(iso){
 function missedTrainingProposal(){
  const today=dateISO(new Date()),start=new Date();start.setDate(start.getDate()-7);
  const missed=[];
- for(let i=1;i<=7;i++){const d=new Date(start);d.setDate(d.getDate()+i);const iso=dateISO(d);if(iso>=today)continue;const p=basePlannedForDay(iso);if(p.kind==='Run'&&!data.activities.some(a=>a.date===iso&&/run/i.test(a.type||''))&&!data.adaptiveOverrides?.[iso])missed.push({date:iso,plan:p});}
+ for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);const iso=dateISO(d);if(iso>=today)continue;const p=basePlannedForDay(iso);if(p.kind==='Run'&&!data.activities.some(a=>a.date===iso&&/run/i.test(a.type||''))&&!data.adaptiveOverrides?.[iso])missed.push({date:iso,plan:p});}
  if(!missed.length)return null;
  const future=[];
  for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),p=basePlannedForDay(iso);if(p.kind==='Run'&&iso>=today&&!data.activities.some(a=>a.date===iso&&/run/i.test(a.type||''))&&!data.adaptiveOverrides?.[iso])future.push({date:iso,plan:p});}
