@@ -386,7 +386,7 @@ function missedTrainingProposal(){
  for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),p=basePlannedForDay(iso);if(p.kind==='Run'&&iso>=today&&!data.activities.some(a=>a.date===iso&&/run/i.test(a.type||''))&&!data.adaptiveOverrides?.[iso])future.push({date:iso,plan:p});}
  if(!future.length)return null;
  const recentStart=new Date();recentStart.setDate(recentStart.getDate()-7);
- const actualKm=data.activities.filter(a=>/run/i.test(a.type||'')&&a.date>=dateISO(recentStart)&&a.date<today).reduce((n,a)=>n+(Number(a.distance)||0),0);
+ const actualKm=data.activities.filter(a=>/run/i.test(a.type||'')&&a.date>=dateISO(recentStart)&&a.date<=today).reduce((n,a)=>n+(Number(a.distance)||0),0);
  const missedKm=missed.reduce((n,x)=>n+(Number((String(x.plan.distance).match(/[0-9]+(?:\\.[0-9]+)?/)||[])[0])||0),0);
  const count=Math.min(future.length,Math.max(1,missed.length));
  const sessions=future.slice(0,count).map((x,i)=>{
