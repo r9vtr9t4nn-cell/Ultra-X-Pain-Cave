@@ -763,24 +763,22 @@ function intervalsWorkoutText(day,km,detail){
  const d=detail.toLowerCase();
  const easy='113-150bpm',steady='149-162bpm',threshold='162-176bpm';
  if(day==='Tue'||day==='Fri'||d.includes('easy recovery')||d.includes('easy aerobic')||d.includes('easy shakeout')||d.includes('no hard work'))return '- '+km+'km '+easy;
- const rep=(detail.match(/(\d+)\s*[×x]\s*(\d+)\s*(sec|secs|second|seconds|min|mins|minute|minutes)/i)||[]);
+ const rep=(detail.match(/(\\d+)\\s*[×x]\\s*(\\d+)\\s*(sec|secs|second|seconds|min|mins|minute|minutes)/i)||[]);
  const count=Number(rep[1]||0),amount=Number(rep[2]||0);
  if(d.includes('strides')){
-  const n=count||Number((detail.match(/(\d+)\s+relaxed strides/i)||[])[1])||6;
-  const sec=amount||Number((d.match(/(\d+)\s*sec/)||[])[1])||20;
-  const warm=Math.max(1,Math.round(km*0.2)),cool=Math.max(1,km-warm);
-  return '- '+warm+'km '+easy+'\n\n'+n+'x\n- '+sec+'s 162-176bpm\n- 60s '+easy+'\n\n- '+cool+'km '+easy;
+  const n=count||Number((detail.match(/(\\d+)\\s+relaxed strides/i)||[])[1])||6;
+  const sec=amount||Number((d.match(/(\\d+)\\s*sec/)||[])[1])||20;
+  return '- 1km '+easy+'\\n\\n'+n+'x\\n- '+sec+'s 162-176bpm\\n- 60s '+easy+'\\n\\n- Easy cool-down to '+km+'km total';
  }
  if(d.includes('uphill')){
-  const n=count||6,sec=amount||Number((d.match(/(\d+)\s*sec/)||[])[1])||60;
-  const warm=Math.max(1,Math.round(km*0.2)),cool=Math.max(1,km-warm);
+  const n=count||6,sec=amount||Number((d.match(/(\\d+)\\s*sec/)||[])[1])||60;
   const effort=d.includes('z3–z4')||d.includes('z3-z4')?'149-176bpm':'149-162bpm';
-  return '- '+warm+'km '+easy+'\n\n'+n+'x\n- '+sec+'s '+effort+'\n- 90s '+easy+'\n\n- '+cool+'km '+easy;
+  return '- 1km '+easy+'\\n\\n'+n+'x\\n- '+sec+'s '+effort+'\\n- 90s '+easy+'\\n\\n- Easy cool-down to '+km+'km total';
  }
  if(d.includes('threshold')||d.includes('steady')){
-  const n=count||2,mins=amount||8,warm=Math.max(1,Math.round(km*0.25)),cool=Math.max(1,Math.round(km*0.15));
+  const n=count||2,mins=amount||8;
   const effort=d.includes('threshold')?threshold:steady;
-  return '- '+warm+'km '+easy+'\n\n'+n+'x\n- '+mins+'m '+effort+'\n- 2m '+easy+'\n\n- '+cool+'km '+easy;
+  return '- 1km '+easy+'\\n\\n'+n+'x\\n- '+mins+'m '+effort+'\\n- 2m '+easy+'\\n\\n- Easy cool-down to '+km+'km total';
  }
  return '- '+km+'km '+easy;
 }
