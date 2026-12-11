@@ -379,27 +379,32 @@ function actualForDay(iso){
 }
 function missedTrainingProposal(){
  const today=dateISO(new Date()),start=new Date();start.setDate(start.getDate()-7);
+ const isoDate=v=>String(v||'').slice(0,10);
+ const activityType=a=>String(a.type||a.activityType||a.sport||a.name||'').toLowerCase();
+ const isRunActivity=a=>/run|running|trail run/.test(activityType(a));
+ const distanceKm=a=>{const raw=a.distance??a.distanceKm??a.distance_km??0;if(typeof raw==='number')return raw;const m=String(raw).replace(',','.').match(/[0-9]+(?:\.[0-9]+)?/);return m?Number(m[0]):0};
+ const recentStart=new Date();recentStart.setDate(recentStart.getDate()-7);
+ const recentRuns=(data.activities||[]).filter(a=>isRunActivity(a)&&isoDate(a.date)>=dateISO(recentStart)&&isoDate(a.date)<=today);
+ const actualKm=recentRuns.reduce((n,a)=>n+distanceKm(a),0);
  const missed=[];
- for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);const iso=dateISO(d);if(iso>=today)continue;const p=basePlannedForDay(iso);if(p.kind==='Run'&&!data.activities.some(a=>a.date===iso&&/run/i.test(a.type||''))&&!data.adaptiveOverrides?.[iso])missed.push({date:iso,plan:p});}
+ for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);const iso=dateISO(d);if(iso>=today)continue;const p=basePlannedForDay(iso);if(p.kind==='Run'&&!((data.activities||[]).some(a=>isoDate(a.date)===iso&&isRunActivity(a)))&&!data.adaptiveOverrides?.[iso])missed.push({date:iso,plan:p});}
  if(!missed.length)return null;
  const future=[];
- for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),p=basePlannedForDay(iso);if(p.kind==='Run'&&iso>=today&&!data.activities.some(a=>a.date===iso&&/run/i.test(a.type||''))&&!data.adaptiveOverrides?.[iso])future.push({date:iso,plan:p});}
+ for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),p=basePlannedForDay(iso);if(p.kind==='Run'&&iso>=today&&!((data.activities||[]).some(a=>isoDate(a.date)===iso&&isRunActivity(a)))&&!data.adaptiveOverrides?.[iso])future.push({date:iso,plan:p});}
  if(!future.length)return null;
- const recentStart=new Date();recentStart.setDate(recentStart.getDate()-7);
- const actualKm=data.activities.filter(a=>/run/i.test(a.type||'')&&a.date>=dateISO(recentStart)&&a.date<=today).reduce((n,a)=>n+(Number(a.distance)||0),0);
- const missedKm=missed.reduce((n,x)=>n+(Number((String(x.plan.distance).match(/[0-9]+(?:\\.[0-9]+)?/)||[])[0])||0),0);
+ const missedKm=missed.reduce((n,x)=>n+(Number((String(x.plan.distance).match(/[0-9]+(?:\.[0-9]+)?/)||[])[0])||0),0);
  const count=Math.min(future.length,Math.max(1,missed.length));
  const sessions=future.slice(0,count).map((x,i)=>{
-  const planned=Number((String(x.plan.distance).match(/[0-9]+(?:\\.[0-9]+)?/)||[])[0])||0;
+  const planned=Number((String(x.plan.distance).match(/[0-9]+(?:\.[0-9]+)?/)||[])[0])||0;
   const factor=missed.length>=3?.55:missed.length===2?.65:.75;
   const km=Math.max(3,Math.round(planned*factor*2)/2);
   return {date:x.date,plan:x.plan,override:{title:i===0?'Easy return run · coach adapted':'Easy aerobic run · coach adapted',kind:'Run',distance:km.toFixed(1)+' km',pace:'Easy, conversational; no pace target',hr:'Z1–Z2 (use your recorded zones)',rpe:'3–4 / 10',elevation:'No climbing target',detail:(i===0?'Return gently after missed running. ':'Keep this controlled and conversational. ')+'Run all of it at easy effort, walk steep climbs, and stop if pain or unusual symptoms develop. No intervals, tempo work or make-up mileage.',reason:'Coach proposal after '+missed.length+' missed planned run(s) in the last 7 days.'}};
  });
- return {missed,actualKm,missedKm,sessions};
+ return {missed,actualKm,recentRunCount:recentRuns.length,missedKm,sessions};
 }
 function renderMissedTrainingCoach(){
  const p=missedTrainingProposal();if(!p)return '';
- return '<div class="card" style="margin-top:12px;border-color:var(--accent)"><div class="card-label">Coach recommends · missed training detected</div><strong>'+p.missed.length+' planned run(s) missed in the last 7 days</strong><p class="small">Logged running in that period: '+p.actualKm.toFixed(1)+' km. We will not try to recover the missed '+p.missedKm.toFixed(1)+' km. The safest default is to return with easy running and temporarily remove quality work.</p>'+p.sessions.map(x=>'<div class="logitem"><div><strong>'+esc(parseDate(x.date).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'}))+' · '+esc(x.override.title)+' · '+esc(x.override.distance)+'</strong><div class="small" style="white-space:pre-line">'+esc(x.override.detail)+'</div><div class="small">Effort '+esc(x.override.rpe)+' · '+esc(x.override.hr)+'</div></div></div>').join('')+'<div class="small">Why: '+p.missed.length+' planned run(s) were not logged. The proposal reduces the next sessions rather than compressing missed mileage into fewer days. This is a conservative starting suggestion; pain, illness or significant fatigue means rest and reassessment instead.</div><div class="btnrow"><button class="btn primary" data-approve-coach-plan>Approve revised workouts</button><button class="btn" data-dismiss-coach-plan>Keep original plan</button></div></div>';
+ return '<div class="card" style="margin-top:12px;border-color:var(--accent)"><div class="card-label">Coach recommends · missed training detected</div><strong>'+p.missed.length+' planned run(s) missed in the last 7 days</strong><p class="small">Logged running in that period: '+p.actualKm.toFixed(1)+' km across '+p.recentRunCount+' run(s), including runs on planned gym/rest days. We will not try to recover the missed '+p.missedKm.toFixed(1)+' km. The safest default is to return with easy running and temporarily remove quality work.</p>'+p.sessions.map(x=>'<div class="logitem"><div><strong>'+esc(parseDate(x.date).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'}))+' · '+esc(x.override.title)+' · '+esc(x.override.distance)+'</strong><div class="small" style="white-space:pre-line">'+esc(x.override.detail)+'</div><div class="small">Effort '+esc(x.override.rpe)+' · '+esc(x.override.hr)+'</div></div></div>').join('')+'<div class="small">Why: '+p.missed.length+' planned run(s) were not logged. The proposal reduces the next sessions rather than compressing missed mileage into fewer days. This is a conservative starting suggestion; pain, illness or significant fatigue means rest and reassessment instead.</div><div class="btnrow"><button class="btn primary" data-approve-coach-plan>Approve revised workouts</button><button class="btn" data-dismiss-coach-plan>Keep original plan</button></div></div>';
 }
 function renderDayCalendar(){
  const year=calendarMonth.getFullYear(),month=calendarMonth.getMonth(),first=new Date(year,month,1,12),days=new Date(year,month+1,0,12).getDate(),offset=(first.getDay()+6)%7;
