@@ -394,10 +394,10 @@ function missedTrainingProposal(){
  const recentRuns=(data.activities||[]).filter(a=>isRunActivity(a)&&isoDate(a.date)>=dateISO(recentStart)&&isoDate(a.date)<=today);
  const actualKm=recentRuns.reduce((n,a)=>n+distanceKm(a),0);
  const missed=[];
- for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);const iso=dateISO(d);if(iso>=today)continue;const p=basePlannedForDay(iso);if(p.kind==='Run'&&!((data.activities||[]).some(a=>isoDate(a.date)===iso&&isRunActivity(a)))&&!data.adaptiveOverrides?.[iso])missed.push({date:iso,plan:p});}
+ for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);const iso=dateISO(d);if(iso>=today)continue;const p=plannedForDay(iso);if(p.kind==='Run'&&!((data.activities||[]).some(a=>isoDate(a.date)===iso&&isRunActivity(a)))&&!data.adaptiveOverrides?.[iso])missed.push({date:iso,plan:p});}
  if(!missed.length)return null;
  const future=[];
- for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),p=basePlannedForDay(iso);if(p.kind==='Run'&&iso>=today&&!((data.activities||[]).some(a=>isoDate(a.date)===iso&&isRunActivity(a)))&&!data.adaptiveOverrides?.[iso])future.push({date:iso,plan:p});}
+ for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),p=plannedForDay(iso);if(p.kind==='Run'&&iso>=today&&!((data.activities||[]).some(a=>isoDate(a.date)===iso&&isRunActivity(a)))&&!data.adaptiveOverrides?.[iso])future.push({date:iso,plan:p});}
  if(!future.length)return null;
  const missedKm=missed.reduce((n,x)=>n+(Number((String(x.plan.distance).match(/[0-9]+(?:\.[0-9]+)?/)||[])[0])||0),0);
  // Runs completed on any day count toward missed training volume. Avoid cutting future sessions when at least 60% of missed volume has already been completed.
