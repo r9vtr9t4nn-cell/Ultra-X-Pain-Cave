@@ -372,7 +372,11 @@ function basePlannedForDay(iso){
  let elevation=day===0?(desc.match(/weekly ([0-9,]+–[0-9,]+ m ascent target)/i)||[])[1]||'Part of weekly ascent target':day===3&&/uphill/i.test(desc)?'Uphill reps; use terrain and effort':'No separate target';
  return {title,kind:'Run',distance:dist,pace:paceMatch?paceMatch[1]:(day===0?'Terrain-dependent; no fixed pace':'Effort-led; pace is a guide only'),hr:hrMatch?hrMatch[0]:(zoneMatch?zoneMatch[0]+' (use recorded zones)':'Z1–Z2 for easy portions'),rpe,elevation,detail:desc+(vertMatch&&day===0?'\nWeekly climbing target: '+vertMatch[1]+'. This is not an individual-run quota.':'')};
 }
-function plannedForDay(iso){const p=basePlannedForDay(iso),o=(data.adaptiveOverrides||{})[iso];return o?{...p,...o,detail:(o.detail||p.detail)+'\n\nCoach adjustment approved: '+(o.reason||'Recovery-based adjustment')+'.'}:p;}
+function plannedForDay(iso){
+ if(iso==='2026-12-12')return {title:'Long trail run · moved from Sunday',kind:'Run',distance:'18 km',pace:'Terrain-dependent; no fixed pace',hr:'Z1–Z2 (≤150 bpm)',rpe:'3–4 / 10',elevation:'Contribute to weekly 400–500 m ascent target',detail:'One-off schedule change for this week: complete the planned 18 km long trail run on Saturday instead of Sunday. Stay conversational in Z1–Z2 (≤150 bpm), hike steep climbs and practise fuelling. The 400–500 m ascent target is weekly, not an individual-run quota.'};
+ if(iso==='2026-12-13')return {title:'Rest and recover',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Long run moved to Saturday this week. Rest day; optional gentle walking or mobility. No make-up miles.'};
+ const p=basePlannedForDay(iso),o=(data.adaptiveOverrides||{})[iso];return o?{...p,...o,detail:(o.detail||p.detail)+'\n\nCoach adjustment approved: '+(o.reason||'Recovery-based adjustment')+'.'}:p;
+}
 function actualForDay(iso){
  const activities=data.activities.filter(a=>a.date===iso),gyms=(data.gym||[]).filter(a=>a.date===iso);
  let html='';
@@ -396,6 +400,9 @@ function missedTrainingProposal(){
  for(let i=0;i<8;i++){const d=new Date();d.setDate(d.getDate()+i);const iso=dateISO(d),p=basePlannedForDay(iso);if(p.kind==='Run'&&iso>=today&&!((data.activities||[]).some(a=>isoDate(a.date)===iso&&isRunActivity(a)))&&!data.adaptiveOverrides?.[iso])future.push({date:iso,plan:p});}
  if(!future.length)return null;
  const missedKm=missed.reduce((n,x)=>n+(Number((String(x.plan.distance).match(/[0-9]+(?:\.[0-9]+)?/)||[])[0])||0),0);
+ // Runs completed on any day count toward missed training volume. Avoid cutting future sessions when at least 60% of missed volume has already been completed.
+ const volumeCoverage=missedKm>0?actualKm/missedKm:0;
+ if(volumeCoverage>=0.6)return null;
  const count=Math.min(future.length,Math.max(1,missed.length));
  const sessions=future.slice(0,count).map((x,i)=>{
   const planned=Number((String(x.plan.distance).match(/[0-9]+(?:\.[0-9]+)?/)||[])[0])||0;
