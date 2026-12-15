@@ -379,10 +379,12 @@ function plannedForDay(iso){
   '2026-12-18':{title:'Recovery check · no run prescribed',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Coach adjustment: hold the planned run. Reassess illness symptoms, energy, back soreness and calf tightness. No make-up mileage. If not fully recovered, continue resting and seek medical advice if unusual fatigue persists.'},
   '2026-12-20':{title:'Long run held · recovery first',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Coach adjustment: do not attempt the planned long run while recovering from illness and after the unusually difficult 4 km test run. Reassess before restarting; no make-up miles. Return only after symptoms have resolved and energy is back to normal, with a short easy test run rather than a long run.'}
  };
- if(illnessRecovery[iso])return illnessRecovery[iso];
- if(iso==='2026-12-12')return {title:'Long trail run · moved from Sunday',kind:'Run',distance:'18 km',pace:'Terrain-dependent; no fixed pace',hr:'Z1–Z2 (≤150 bpm)',rpe:'3–4 / 10',elevation:'Contribute to weekly 400–500 m ascent target',detail:'One-off schedule change for this week: complete the planned 18 km long trail run on Saturday instead of Sunday. Stay conversational in Z1–Z2 (≤150 bpm), hike steep climbs and practise fuelling. The 400–500 m ascent target is weekly, not an individual-run quota.'};
- if(iso==='2026-12-13')return {title:'Rest and recover',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Long run moved to Saturday this week. Rest day; optional gentle walking or mobility. No make-up miles.'};
- const p=basePlannedForDay(iso),o=(data.adaptiveOverrides||{})[iso];return o?{...p,...o,detail:(o.detail||p.detail)+'\n\nCoach adjustment approved: '+(o.reason||'Recovery-based adjustment')+'.'}:p;
+ let p;
+ if(illnessRecovery[iso])p=illnessRecovery[iso];
+ else if(iso==='2026-12-12')p={title:'Long trail run · moved from Sunday',kind:'Run',distance:'18 km',pace:'Terrain-dependent; no fixed pace',hr:'Z1–Z2 (≤150 bpm)',rpe:'3–4 / 10',elevation:'Contribute to weekly 400–500 m ascent target',detail:'One-off schedule change for this week: complete the planned 18 km long trail run on Saturday instead of Sunday. Stay conversational in Z1–Z2 (≤150 bpm), hike steep climbs and practise fuelling. The 400–500 m ascent target is weekly, not an individual-run quota.'};
+ else if(iso==='2026-12-13')p={title:'Rest and recover',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Long run moved to Saturday this week. Rest day; optional gentle walking or mobility. No make-up miles.'};
+ else p=basePlannedForDay(iso);
+ const o=(data.adaptiveOverrides||{})[iso];return o?{...p,...o,detail:(o.detail||p.detail||'')+'\n\nCoach adjustment approved: '+(o.reason||'Manual Coach’s Orders override')+'.'}:p;
 }
 function actualForDay(iso){
  const activities=data.activities.filter(a=>a.date===iso),gyms=(data.gym||[]).filter(a=>a.date===iso);
