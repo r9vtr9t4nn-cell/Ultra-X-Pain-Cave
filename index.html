@@ -349,7 +349,6 @@ function basePlannedForDay(iso){
  const names=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
  if(day===1)return {title:'Gym A · Lower-body strength',kind:'Gym',distance:'—',pace:'—',hr:'—',rpe:'5–6 / 10, controlled',elevation:'—',detail:'Lower-body strength and trunk stability. Leave repetitions in reserve; do not train to failure. No running prescribed.'};
  if(day===4)return {title:'Gym B · Single-leg strength',kind:'Gym',distance:'—',pace:'—',hr:'—',rpe:'5–6 / 10, controlled',elevation:'—',detail:'Single-leg strength, calves, posterior chain and core. Reduce load if carrying fatigue. No running prescribed.'};
- if(day===6)return {title:'Rest and recover',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Rest day. Optional gentle walking or mobility. No make-up miles.'};
  const labels={0:'Sun',2:'Tue',3:'Wed',5:'Fri',6:'Sat'},label=labels[day];
  const details=Array.from(document.querySelectorAll('#plan details'));
  const prefix='W'+String(w).padStart(2,'0')+' ·';
