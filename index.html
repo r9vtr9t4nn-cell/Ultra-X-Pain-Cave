@@ -837,13 +837,19 @@ document.getElementById('uploadFullIntervals').onclick=async()=>{
   const currentWeekSunday=existing.filter(e=>e.external_id===currentWeekSundayId);
   if(currentWeekSunday.some(e=>!e.id||e.category!=='WORKOUT'))throw Error('Safety stop: the current-week Sunday ID is not a normal workout. No changes made.');
   deleteLater.push(...currentWeekSunday);
+  const replacedFridayIds=['the-long-game-ultrax-2027-02-12-fri','the-long-game-ultrax-2027-03-05-fri','the-long-game-ultrax-2027-03-26-fri'];
+  for(const obsoleteId of replacedFridayIds){
+   const obsolete=existing.filter(e=>e.external_id===obsoleteId);
+   if(obsolete.some(e=>!e.id||e.category!=='WORKOUT'))throw Error('Safety stop: a replaced Friday ID is not a normal workout ('+obsoleteId+'). No changes made.');
+   deleteLater.push(...obsolete);
+  }
   const uniqueDelete=[...new Map(deleteLater.filter(e=>e&&e.id).map(e=>[e.id,e])).values()];
   const summary=[
    'Long Game full-plan preflight',
    'Planned running sessions: '+planned.length,
    'Will create: '+create.length,
    'Will update (exact external ID only): '+update.length,
-   'Will delete: '+uniqueDelete.length+' exact-ID duplicates/test/old Sunday entries',
+   'Will delete: '+uniqueDelete.length+' exact-ID duplicates, test entries and sessions replaced by rest/back-to-back days',
    '',
    'Creates: '+create.map(e=>e.start_date_local.slice(0,10)+' '+e.name).join('; '),
    'Updates: '+update.map(x=>x.event.start_date_local.slice(0,10)+' '+x.event.name).join('; '),
