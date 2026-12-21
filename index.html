@@ -802,6 +802,7 @@ document.getElementById('saveIntervalsKey').onclick=async()=>{try{const k=docume
 (async()=>{if(await readIntervalsSecret())document.getElementById('intervalsStatus').textContent='API key remembered on this device. Tap Test connection; you should not need to enter it again.'})();
 document.getElementById('forgetIntervalsKey').onclick=async()=>{await clearIntervalsSecret();document.getElementById('uploadIntervals').disabled=true;document.getElementById('intervalsStatus').textContent='Saved API key forgotten on this device.';document.getElementById('intervalsKeySaved').textContent='Key not saved yet'};
 document.getElementById('testIntervals').onclick=async()=>{const el=document.getElementById('intervalsStatus');el.textContent='Testing API access…';try{await intervalsRequest('/athlete/0/events?oldest=2026-11-30&newest=2027-05-02');el.textContent='Connection successful. Your API key can read your calendar.';document.getElementById('uploadIntervals').disabled=false;document.getElementById('uploadFullIntervals').disabled=false}catch(e){el.textContent='Connection test failed: '+e.message+'. If this is a network/CORS error, we will need a secure proxy.'}};
+let intervalsUploadConfirmed=false;
 document.getElementById('uploadFullIntervals').onclick=async()=>{
  const el=document.getElementById('intervalsStatus'),btn=document.getElementById('uploadFullIntervals'),preview=document.getElementById('intervalsPreview');
  const planned=buildIntervalsEvents();
@@ -856,7 +857,21 @@ document.getElementById('uploadFullIntervals').onclick=async()=>{
    'No other calendar entries will be selected. Continue?'
   ].join('\n');
   if(preview)preview.textContent=summary;
-  if(!confirm(summary)) {el.textContent='Preflight complete. You cancelled; no calendar changes were made.';return}
+  if(!intervalsUploadConfirmed){
+   if(preview){
+    preview.innerHTML='';
+    const summaryBox=document.createElement('pre');
+    summaryBox.style.cssText='white-space:pre-wrap;font:inherit;line-height:1.5;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)';
+    summaryBox.textContent=summary;
+    const confirmButton=document.createElement('button');
+    confirmButton.type='button';confirmButton.className='btn primary';confirmButton.textContent='Confirm and upload full plan';
+    confirmButton.onclick=()=>{intervalsUploadConfirmed=true;document.getElementById('uploadFullIntervals').click()};
+    preview.append(summaryBox,confirmButton);
+   }
+   el.textContent='Review the upload summary below. No calendar changes have been made yet.';
+   return;
+  }
+  intervalsUploadConfirmed=false;
   el.textContent='Applying exact-ID updates and creating missing sessions…';
   for(const x of update){await intervalsRequest('/athlete/0/events/'+x.match.id,{method:'PUT',body:JSON.stringify(x.event)});updated++}
   for(const event of create){
