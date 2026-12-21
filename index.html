@@ -842,7 +842,8 @@ document.getElementById('uploadFullIntervals').onclick=async()=>{
    if(obsolete.some(e=>!e.id||e.category!=='WORKOUT'))throw Error('Safety stop: a replaced Friday ID is not a normal workout ('+obsoleteId+'). No changes made.');
    deleteLater.push(...obsolete);
   }
-  const uniqueDelete=[...new Map(deleteLater.filter(e=>e&&e.id).map(e=>[e.id,e])).values()];
+  const plannedExternalIds=new Set(planned.map(e=>e.external_id));
+  const uniqueDelete=[...new Map(deleteLater.filter(e=>e&&e.id&&!plannedExternalIds.has(e.external_id)).map(e=>[e.id,e])).values()];
   const summary=[
    'Long Game full-plan preflight',
    'Planned running sessions: '+planned.length,
