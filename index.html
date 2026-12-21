@@ -865,7 +865,7 @@ document.getElementById('uploadFullIntervals').onclick=async()=>{
     summaryBox.textContent=summary;
     const confirmButton=document.createElement('button');
     confirmButton.type='button';confirmButton.className='btn primary';confirmButton.textContent='Confirm and upload full plan';
-    confirmButton.onclick=()=>{intervalsUploadConfirmed=true;const uploadButton=document.getElementById('uploadFullIntervals');uploadButton.disabled=false;uploadButton.click()};
+    confirmButton.onclick=()=>{intervalsUploadConfirmed=true;confirmButton.disabled=true;confirmButton.textContent='Uploading…';const uploadButton=document.getElementById('uploadFullIntervals');uploadButton.disabled=false;document.getElementById('intervalsStatus').textContent='Starting confirmed upload…';uploadButton.onclick()};
     preview.append(summaryBox,confirmButton);
    }
    el.textContent='Review the upload summary below. No calendar changes have been made yet.';
