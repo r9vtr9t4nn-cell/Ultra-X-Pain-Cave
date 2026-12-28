@@ -780,19 +780,20 @@ function intervalsWorkoutText(day,km,detail){
  const rep=(detail.match(/(\d+)\s*[×x]\s*(\d+)\s*(sec|secs|second|seconds|min|mins|minute|minutes)/i)||[]);
  const count=Number(rep[1]||0),amount=Number(rep[2]||0),unit=String(rep[3]||'').toLowerCase();
  const durationUnit=/^min|^minute/.test(unit)?'m':'s';
+ const warmup='- Press lap when ready 10m '+easy+' intensity=warmup';
  if(d.includes('strides')){
   const n=count||Number((detail.match(/(\d+)\s+relaxed strides/i)||[])[1])||6;
   const sec=amount||Number((d.match(/(\d+)\s*sec/)||[])[1])||20;
-  return '- 1km '+easy+'\n\n'+n+'x\n- '+sec+'s 162-176bpm\n- 60s '+easy+'\n\n- Easy cool-down; continue until total distance is '+km+'km';
+  return warmup+'\n\n'+n+'x\n- '+sec+'s 162-176bpm\n- 60s '+easy+'\n\n- Easy cool-down; continue until total distance is '+km+'km';
  }
  if(d.includes('uphill')){
   const n=count||6,duration=amount||60,unitOut=amount?durationUnit:'s';
-  return '- 1km '+easy+'\n\n'+n+'x\n- '+duration+unitOut+'\n- 90s '+easy+'\n\n- Easy cool-down; continue until total distance is '+km+'km';
+  return warmup+'\n\n'+n+'x\n- '+duration+unitOut+'\n- 90s '+easy+'\n\n- Easy cool-down; continue until total distance is '+km+'km';
  }
  if(d.includes('threshold')||d.includes('steady')){
   const n=count||2,mins=amount||8;
   const effort=d.includes('threshold')?threshold:steady;
-  return '- 1km '+easy+'\n\n'+n+'x\n- '+mins+'m '+effort+'\n- 2m '+easy+'\n\n- Easy cool-down; continue until total distance is '+km+'km';
+  return warmup+'\n\n'+n+'x\n- '+mins+'m '+effort+'\n- 2m '+easy+'\n\n- Easy cool-down; continue until total distance is '+km+'km';
  }
  return '- '+km+'km '+easy;
 }
