@@ -772,33 +772,59 @@ async function saveIntervalsSecret(value){let saved=false;try{const db=await ope
 async function readIntervalsSecret(){try{const db=await openGarminDB();const v=await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readonly'),q=tx.objectStore('secrets').get(INTERVALS_KEY_ID);q.onsuccess=()=>resolve(q.result||'');q.onerror=()=>reject(q.error)});db.close();if(v)return v}catch(e){}try{return localStorage.getItem(INTERVALS_KEY_FALLBACK)||''}catch(e){return ''}}
 async function clearIntervalsSecret(){try{const db=await openGarminDB();await new Promise((resolve,reject)=>{const tx=db.transaction('secrets','readwrite');tx.objectStore('secrets').delete(INTERVALS_KEY_ID);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});db.close()}catch(e){}try{localStorage.removeItem(INTERVALS_KEY_FALLBACK)}catch(e){}}
 async function intervalsRequest(path,opts={}){const key=await readIntervalsSecret();if(!key)throw Error('Save your API key first.');const res=await fetch('https://intervals.icu/api/v1'+path,{...opts,headers:{Authorization:'Basic '+btoa('API_KEY:'+key),'Content-Type':'application/json',...(opts.headers||{})}});if(!res.ok)throw Error('Intervals.icu returned '+res.status+' '+res.statusText);return res.status===204?null:res.json()}
+function intervalsWorkoutDoc(day,km,detail){
+ const d=detail.toLowerCase();
+ const easyHR={start:113,end:148,units:'bpm'};
+ const steps=[];
+ const warm={text:'Warm up - press lap when ready',duration:600,until_lap_press:true,hr:easyHR,intensity:'warmup'};
+ const cool={text:'Cool down',duration:600,hr:easyHR,intensity:'cooldown'};
+ if(day==='Tue'||day==='Fri'||d.includes('easy recovery')||d.includes('easy aerobic')||d.includes('easy shakeout')||d.includes('no hard work')){
+  return {target:'HR',steps:[{text:'Easy aerobic run',distance:km*1000,hr:easyHR,intensity:'active'}]};
+ }
+ const rep=(detail.match(/(\d+)\s*[×x]\s*(\d+)\s*(sec|secs|second|seconds|min|mins|minute|minutes)/i)||[]);
+ const count=Number(rep[1]||0),amount=Number(rep[2]||0),unit=String(rep[3]||'').toLowerCase();
+ const isMinutes=/^min|^minute/.test(unit);
+ if(d.includes('uphill')){
+  const n=count||6,duration=amount?(isMinutes?amount*60:amount):120;
+  steps.push(warm,{text:'Main set '+n+'x',reps:n,steps:[
+   {text:'Uphill effort',duration,intensity:'interval'},
+   {text:'Easy downhill recovery',duration:90,hr:easyHR,intensity:'recovery'}
+  ]},cool);
+  return {target:'HR',steps};
+ }
+ if(d.includes('threshold')||d.includes('steady')){
+  const n=count||2,duration=amount?(isMinutes?amount*60:amount):480;
+  const target=d.includes('threshold')?{start:162,end:176,units:'bpm'}:{start:149,end:162,units:'bpm'};
+  steps.push(warm,{text:'Main set '+n+'x',reps:n,steps:[
+   {text:d.includes('threshold')?'Threshold':'Steady effort',duration,hr:target,intensity:'interval'},
+   {text:'Easy recovery',duration:120,hr:easyHR,intensity:'recovery'}
+  ]},cool);
+  return {target:'HR',steps};
+ }
+ if(d.includes('strides')){
+  const n=count||Number((detail.match(/(\d+)\s+relaxed strides/i)||[])[1])||6;
+  const duration=amount||Number((d.match(/(\d+)\s*sec/)||[])[1])||20;
+  steps.push(warm,{text:'Strides '+n+'x',reps:n,steps:[
+   {text:'Relaxed stride',duration,intensity:'interval'},
+   {text:'Easy recovery',duration:60,hr:easyHR,intensity:'recovery'}
+  ]},cool);
+  return {target:'HR',steps};
+ }
+ return {target:'HR',steps:[{text:'Easy aerobic run',distance:km*1000,hr:easyHR,intensity:'active'}]};
+}
 function intervalsWorkoutText(day,km,detail){
  const d=detail.toLowerCase();
  const easy='113-148bpm HR',steady='149-162bpm HR',threshold='162-176bpm HR';
  if(day==='Tue'||day==='Fri'||d.includes('easy recovery')||d.includes('easy aerobic')||d.includes('easy shakeout')||d.includes('no hard work'))return '- '+km+'km '+easy;
- const rep=(detail.match(/(\d+)\s*[×x]\s*(\d+)\s*(sec|secs|second|seconds|min|mins|minute|minutes)/i)||[]);
- const count=Number(rep[1]||0),amount=Number(rep[2]||0),unit=String(rep[3]||'').toLowerCase();
- const isMinutes=/^min|^minute/.test(unit);
- const warmup='- Press lap 10m '+easy+' intensity=warmup';
- const cooldown='- Cool down 10m '+easy+' intensity=cooldown';
- if(d.includes('strides')){
-  const n=count||Number((detail.match(/(\d+)\s+relaxed strides/i)||[])[1])||6;
-  const sec=amount||Number((d.match(/(\d+)\s*sec/)||[])[1])||20;
-  return warmup+'\n\nMain set '+n+'x\n- Stride '+sec+'s 162-176bpm HR intensity=interval\n- Easy recovery 60s '+easy+' intensity=recovery\n\n'+cooldown;
- }
- if(d.includes('uphill')){
-  const n=count||6,durationSeconds=amount?(isMinutes?amount*60:amount):120;
-  return warmup+'\n\nMain set '+n+'x\n- Uphill effort '+durationSeconds+'s 149-176bpm HR intensity=interval\n- Easy downhill recovery 90s '+easy+' intensity=recovery\n\n'+cooldown;
- }
- if(d.includes('threshold')||d.includes('steady')){
-  const n=count||2,seconds=amount?(isMinutes?amount*60:amount):480;
-  const effort=d.includes('threshold')?threshold:steady;
-  return warmup+'\n\nMain set '+n+'x\n- '+(d.includes('threshold')?'Threshold':'Steady')+' effort '+seconds+'s '+effort+' intensity=interval\n- Easy recovery 120s '+easy+' intensity=recovery\n\n'+cooldown;
- }
+ const doc=intervalsWorkoutDoc(day,km,detail);
+ const steps=doc.steps;
+ if(d.includes('uphill'))return '- Warm up 10m '+easy+' press lap intensity=warmup\n\nMain set '+(steps[1].reps||6)+'x\n- Uphill effort 120s intensity=interval\n- Easy downhill recovery 90s '+easy+' intensity=recovery\n\n- Cool down 10m '+easy+' intensity=cooldown';
+ if(d.includes('threshold')||d.includes('steady'))return '- Warm up 10m '+easy+' press lap intensity=warmup\n\nMain set '+steps[1].reps+'x\n- '+(d.includes('threshold')?'Threshold':'Steady')+' effort '+steps[1].steps[0].duration+'s '+(d.includes('threshold')?threshold:steady)+' intensity=interval\n- Easy recovery 120s '+easy+' intensity=recovery\n\n- Cool down 10m '+easy+' intensity=cooldown';
+ if(d.includes('strides'))return '- Warm up 10m '+easy+' press lap intensity=warmup\n\nMain set '+steps[1].reps+'x\n- Relaxed stride '+steps[1].steps[0].duration+'s intensity=interval\n- Easy recovery 60s '+easy+' intensity=recovery\n\n- Cool down 10m '+easy+' intensity=cooldown';
  return '- '+km+'km '+easy;
 }
-async function syncOneIntervalsSession(iso){const plan=plannedForDay(iso);if(plan.kind!=='Run')throw Error('Selected date is not a running session.');const km=Number((String(plan.distance).match(/[0-9]+(?:\\.[0-9]+)?/)||[])[0]);if(!km)throw Error('Could not read the planned distance.');const date=parseDate(iso),days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],day=days[date.getDay()],external='the-long-game-ultrax-'+iso+'-'+day.toLowerCase();const event={category:'WORKOUT',start_date_local:iso+'T00:00:00',type:'Run',name:plan.title+' · '+km+' km',description:plan.detail+'\n\n'+intervalsWorkoutText(day,km,plan.detail),external_id:external};const existing=await intervalsRequest('/athlete/0/events?oldest='+iso+'&newest='+iso);if(!Array.isArray(existing))throw Error('Could not read the selected date in Intervals.icu.');const match=existing.find(e=>e.external_id===external);if(match?.id){await intervalsRequest('/athlete/0/events/'+match.id,{method:'PUT',body:JSON.stringify(event)});return 'Updated '+km+' km in Intervals.icu. Check Garmin Connect, then sync your watch.'}const created=await intervalsRequest('/athlete/0/events/bulk',{method:'POST',body:JSON.stringify([event])});if(!Array.isArray(created)||!created.length)throw Error('Intervals.icu did not confirm the new session.');return 'Created '+km+' km in Intervals.icu. Check Garmin Connect, then sync your watch.'}
-function buildIntervalsEvents(){const weeks=[...document.querySelectorAll('#plan .progression-carousel details')];let out=[];const start=parseDate(PROGRAM_START),days={Tue:1,Wed:2,Fri:4,Sat:5,Sun:6};weeks.forEach((week,wi)=>{const html=week.querySelector('.small[style*="padding"]')?.innerHTML||'';const lines=html.replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').split('\n');lines.forEach(line=>{const m=line.match(/^\s*(Tue|Wed|Fri|Sat|Sun)\s*·\s*(\d+(?:\.\d+)?)\s*km:\s*(.*)$/i);if(!m)return;const weekNo=Number((week.querySelector('summary')?.innerText||'').match(/^W(\d+)/)?.[1]||wi+1);const date=new Date(start);date.setDate(date.getDate()+(weekNo-1)*7+days[m[1]]);const iso=dateISO(date),km=Number(m[2]),detail=m[3].trim();out.push({category:'WORKOUT',start_date_local:iso+'T00:00:00',type:'Run',name:'W'+String(weekNo).padStart(2,'0')+' '+m[1]+' · '+m[2]+' km',description:detail+'\n\n'+intervalsWorkoutText(m[1],km,detail),external_id:'the-long-game-ultrax-'+iso+'-'+m[1].toLowerCase()})})});out=out.filter(e=>!['2026-12-13','2026-12-16','2026-12-18','2026-12-19','2026-12-20'].includes(e.start_date_local.slice(0,10)));const movedDetail='One-off schedule change for this week: 18 km long trail run moved from Sunday to Saturday. Stay conversational in Z1–Z2 (≤150 bpm), hike steep climbs and practise fuelling. The 400–500 m ascent target is weekly, not an individual-run quota.';out.push({category:'WORKOUT',start_date_local:'2026-12-12T00:00:00',type:'Run',name:'Long trail run · 18 km',description:movedDetail+'\n\n'+intervalsWorkoutText('Sun',18,movedDetail),external_id:'the-long-game-ultrax-2026-12-12-sat-oneoff'});out.sort((a,b)=>a.start_date_local.localeCompare(b.start_date_local));return out}
+async function syncOneIntervalsSession(iso){const plan=plannedForDay(iso);if(plan.kind!=='Run')throw Error('Selected date is not a running session.');const km=Number((String(plan.distance).match(/[0-9]+(?:\\.[0-9]+)?/)||[])[0]);if(!km)throw Error('Could not read the planned distance.');const date=parseDate(iso),days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],day=days[date.getDay()],external='the-long-game-ultrax-'+iso+'-'+day.toLowerCase();const event={category:'WORKOUT',start_date_local:iso+'T00:00:00',type:'Run',name:plan.title+' · '+km+' km',description:plan.detail+'\n\n'+intervalsWorkoutText(day,km,plan.detail),workout_doc:intervalsWorkoutDoc(day,km,plan.detail),external_id:external};const existing=await intervalsRequest('/athlete/0/events?oldest='+iso+'&newest='+iso);if(!Array.isArray(existing))throw Error('Could not read the selected date in Intervals.icu.');const match=existing.find(e=>e.external_id===external);if(match?.id){await intervalsRequest('/athlete/0/events/'+match.id,{method:'PUT',body:JSON.stringify(event)});return 'Updated '+km+' km in Intervals.icu. Check Garmin Connect, then sync your watch.'}const created=await intervalsRequest('/athlete/0/events/bulk',{method:'POST',body:JSON.stringify([event])});if(!Array.isArray(created)||!created.length)throw Error('Intervals.icu did not confirm the new session.');return 'Created '+km+' km in Intervals.icu. Check Garmin Connect, then sync your watch.'}
+function buildIntervalsEvents(){const weeks=[...document.querySelectorAll('#plan .progression-carousel details')];let out=[];const start=parseDate(PROGRAM_START),days={Tue:1,Wed:2,Fri:4,Sat:5,Sun:6};weeks.forEach((week,wi)=>{const html=week.querySelector('.small[style*="padding"]')?.innerHTML||'';const lines=html.replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'').split('\n');lines.forEach(line=>{const m=line.match(/^\s*(Tue|Wed|Fri|Sat|Sun)\s*·\s*(\d+(?:\.\d+)?)\s*km:\s*(.*)$/i);if(!m)return;const weekNo=Number((week.querySelector('summary')?.innerText||'').match(/^W(\d+)/)?.[1]||wi+1);const date=new Date(start);date.setDate(date.getDate()+(weekNo-1)*7+days[m[1]]);const iso=dateISO(date),km=Number(m[2]),detail=m[3].trim();out.push({category:'WORKOUT',start_date_local:iso+'T00:00:00',type:'Run',name:'W'+String(weekNo).padStart(2,'0')+' '+m[1]+' · '+m[2]+' km',description:detail+'\n\n'+intervalsWorkoutText(m[1],km,detail),workout_doc:intervalsWorkoutDoc(m[1],km,detail),external_id:'the-long-game-ultrax-'+iso+'-'+m[1].toLowerCase()})})});out=out.filter(e=>!['2026-12-13','2026-12-16','2026-12-18','2026-12-19','2026-12-20'].includes(e.start_date_local.slice(0,10)));const movedDetail='One-off schedule change for this week: 18 km long trail run moved from Sunday to Saturday. Stay conversational in Z1–Z2 (≤150 bpm), hike steep climbs and practise fuelling. The 400–500 m ascent target is weekly, not an individual-run quota.';out.push({category:'WORKOUT',start_date_local:'2026-12-12T00:00:00',type:'Run',name:'Long trail run · 18 km',description:movedDetail+'\n\n'+intervalsWorkoutText('Sun',18,movedDetail),external_id:'the-long-game-ultrax-2026-12-12-sat-oneoff'});out.sort((a,b)=>a.start_date_local.localeCompare(b.start_date_local));return out}
 document.getElementById('saveIntervalsKey').onclick=async()=>{try{const k=document.getElementById('intervalsKey').value.trim();if(!k)throw Error('Paste your API key first.');await saveIntervalsSecret(k);document.getElementById('intervalsKey').value='';document.getElementById('intervalsStatus').textContent='Key saved securely in this browser. You should not need to enter it again on this device.';document.getElementById('intervalsKeySaved').textContent='✓ Key saved — no need to re-enter';toast('Intervals.icu key saved')}catch(e){document.getElementById('intervalsStatus').textContent=e.message}};
 (async()=>{if(await readIntervalsSecret())document.getElementById('intervalsStatus').textContent='API key remembered on this device. Tap Test connection; you should not need to enter it again.'})();
 document.getElementById('forgetIntervalsKey').onclick=async()=>{await clearIntervalsSecret();document.getElementById('uploadIntervals').disabled=true;document.getElementById('intervalsStatus').textContent='Saved API key forgotten on this device.';document.getElementById('intervalsKeySaved').textContent='Key not saved yet'};
