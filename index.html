@@ -786,7 +786,7 @@ function intervalsWorkoutDoc(day,km,detail){
   const n=count||6,duration=amount?(isMinutes?amount*60:amount):120;
   steps.push(warm,{text:'Main set',reps:n,steps:[
    {text:'Uphill effort',duration,intensity:'interval'},
-   {text:'Easy downhill recovery',duration:120,intensity:'recovery'}
+   {text:'Easy downhill recovery',duration:90,intensity:'recovery'}
   ]},cool);
   return {target:'AUTO',steps};
  }
