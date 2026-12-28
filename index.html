@@ -47,6 +47,8 @@ html,body{min-height:100%;width:100%;overflow-x:hidden}
 
 /* Focused tab screens: only the selected workspace is scrollable/visible */
 .section.tab-hidden{display:none!important}.hero.tab-hidden{display:none!important}.nav a.active{background:#3b1630;color:var(--accent)}
+/* Enforce tab hiding even where mobile layout rules set sections to display:block */
+[hidden]{display:none!important}
 </style>
 </head>
 <body><div class="shell">
@@ -688,8 +690,8 @@ function updateActiveNav(){
  let id=(location.hash||'#today').slice(1);
  if(!TAB_GROUPS[id])id='today';
  document.querySelectorAll('.nav [data-go]').forEach(a=>a.classList.toggle('active',a.getAttribute('data-go')===id));
- document.querySelectorAll('.section').forEach(section=>{const visible=(TAB_GROUPS[id]||[]).includes(section.id);section.classList.toggle('tab-hidden',!visible);});
- const hero=document.querySelector('.hero');if(hero)hero.classList.toggle('tab-hidden',id!=='today');
+ document.querySelectorAll('.section').forEach(section=>{const visible=(TAB_GROUPS[id]||[]).includes(section.id);section.hidden=!visible;section.classList.toggle('tab-hidden',!visible);});
+ const hero=document.querySelector('.hero');if(hero){hero.hidden=id!=='today';hero.classList.toggle('tab-hidden',id!=='today');}
 }
 document.querySelectorAll('.nav [data-go]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const id=a.getAttribute('data-go');if(location.hash!=='#'+id)history.pushState(null,'','#'+id);updateActiveNav();window.scrollTo(0,0);}));
 window.addEventListener('hashchange',()=>{updateActiveNav();window.scrollTo(0,0);});
