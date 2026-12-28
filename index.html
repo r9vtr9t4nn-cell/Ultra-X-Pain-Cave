@@ -774,26 +774,26 @@ async function clearIntervalsSecret(){try{const db=await openGarminDB();await ne
 async function intervalsRequest(path,opts={}){const key=await readIntervalsSecret();if(!key)throw Error('Save your API key first.');const res=await fetch('https://intervals.icu/api/v1'+path,{...opts,headers:{Authorization:'Basic '+btoa('API_KEY:'+key),'Content-Type':'application/json',...(opts.headers||{})}});if(!res.ok)throw Error('Intervals.icu returned '+res.status+' '+res.statusText);return res.status===204?null:res.json()}
 function intervalsWorkoutText(day,km,detail){
  const d=detail.toLowerCase();
- const easy='113-148bpm',steady='149-162bpm',threshold='162-176bpm';
+ const easy='113-148bpm HR',steady='149-162bpm HR',threshold='162-176bpm HR';
  if(day==='Tue'||day==='Fri'||d.includes('easy recovery')||d.includes('easy aerobic')||d.includes('easy shakeout')||d.includes('no hard work'))return '- '+km+'km '+easy;
- const rep=(detail.match(/(\\d+)\\s*[×x]\\s*(\\d+)\\s*(sec|secs|second|seconds|min|mins|minute|minutes)/i)||[]);
+ const rep=(detail.match(/(\d+)\s*[×x]\s*(\d+)\s*(sec|secs|second|seconds|min|mins|minute|minutes)/i)||[]);
  const count=Number(rep[1]||0),amount=Number(rep[2]||0),unit=String(rep[3]||'').toLowerCase();
  const isMinutes=/^min|^minute/.test(unit);
- const warmup='- Warm up 10m '+easy+' press lap intensity=warmup';
- const cooldown='\\n\\n- Cool down 10m '+easy+' press lap intensity=cooldown';
+ const warmup='- Press lap 10m '+easy+' intensity=warmup';
+ const cooldown='- Cool down 10m '+easy+' intensity=cooldown';
  if(d.includes('strides')){
-  const n=count||Number((detail.match(/(\\d+)\\s+relaxed strides/i)||[])[1])||6;
-  const sec=amount||Number((d.match(/(\\d+)\\s*sec/)||[])[1])||20;
-  return warmup+'\\n\\n'+n+'x\\n- Stride '+sec+'s 162-176bpm intensity=interval\\n- Easy recovery 60s '+easy+' intensity=recovery'+cooldown;
+  const n=count||Number((detail.match(/(\d+)\s+relaxed strides/i)||[])[1])||6;
+  const sec=amount||Number((d.match(/(\d+)\s*sec/)||[])[1])||20;
+  return warmup+'\n\nMain set '+n+'x\n- Stride '+sec+'s 162-176bpm HR intensity=interval\n- Easy recovery 60s '+easy+' intensity=recovery\n\n'+cooldown;
  }
  if(d.includes('uphill')){
   const n=count||6,durationSeconds=amount?(isMinutes?amount*60:amount):120;
-  return warmup+'\\n\\n'+n+'x\\n- Uphill effort '+durationSeconds+'s intensity=interval\\n- Easy downhill recovery 90s '+easy+' intensity=recovery'+cooldown;
+  return warmup+'\n\nMain set '+n+'x\n- Uphill effort '+durationSeconds+'s 149-176bpm HR intensity=interval\n- Easy downhill recovery 90s '+easy+' intensity=recovery\n\n'+cooldown;
  }
  if(d.includes('threshold')||d.includes('steady')){
   const n=count||2,seconds=amount?(isMinutes?amount*60:amount):480;
   const effort=d.includes('threshold')?threshold:steady;
-  return warmup+'\\n\\n'+n+'x\\n- '+(d.includes('threshold')?'Threshold':'Steady')+' effort '+seconds+'s '+effort+' intensity=interval\\n- Easy recovery 120s '+easy+' intensity=recovery'+cooldown;
+  return warmup+'\n\nMain set '+n+'x\n- '+(d.includes('threshold')?'Threshold':'Steady')+' effort '+seconds+'s '+effort+' intensity=interval\n- Easy recovery 120s '+easy+' intensity=recovery\n\n'+cooldown;
  }
  return '- '+km+'km '+easy;
 }
