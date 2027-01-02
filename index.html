@@ -338,11 +338,11 @@ function basePlannedForDay(iso){
  if(!line)return {title:'Recovery / easy day',kind:'Recovery',distance:'—',pace:'—',hr:'—',rpe:'2–3 / 10',elevation:'—',detail:'No separate run is prescribed for this day. Keep recovery the priority.'};
  const m=line.match(/^(Tue|Wed|Fri|Sat|Sun) · ([^:]+):\s*(.*)$/);
  const dist=m?m[2]:'See plan';const desc=m?m[3]:line;
- const title=desc.toLowerCase().includes('long trail run')?'Long trail run':desc.toLowerCase().includes('recovery run')?'Easy recovery run':day===3?(desc.toLowerCase().includes('uphill')?'Hill session':desc.toLowerCase().includes('threshold')?'Threshold session':'Quality / aerobic session'):day===2?'Buggy outing · easy aerobic':'Easy recovery run';
+ const title=desc.toLowerCase().includes('long trail run')?'Long trail run':desc.toLowerCase().includes('recovery run')?'Easy recovery run':desc.toLowerCase().includes('sharpening session')?'10K sharpening session':day===3?(desc.toLowerCase().includes('uphill')?'Hill session':desc.toLowerCase().includes('threshold')?'Threshold session':'Quality / aerobic session'):day===2?'Buggy outing · easy aerobic':'Easy recovery run';
  const paceMatch=desc.match(/(?:roughly|around|at)\s*([0-9:–x+]+\/km)/i);
  const hrMatch=desc.match(/(?:Z[1-5][–-]Z?[1-5]|Z[1-5])\s*\([^)]*bpm[^)]*\)|(?:≤|<)\s*\d+\s*bpm|\d{2,3}–\d{2,3}\s*bpm/i);
  const zoneMatch=desc.match(/Z[1-5](?:–Z?[1-5])?/i);
- const rpe=day===3?(desc.toLowerCase().includes('easy aerobic')?'2–3 / 10':desc.toLowerCase().includes('strides')?'3–4 / 10':'5–6 / 10'):(day===0||day===2||day===5?'3–4 / 10':'3–4 / 10');
+ const rpe=desc.toLowerCase().includes('sharpening session')?'3–4 / 10':day===3?(desc.toLowerCase().includes('easy aerobic')?'2–3 / 10':desc.toLowerCase().includes('strides')?'3–4 / 10':'5–6 / 10'):(day===0||day===2||day===5?'3–4 / 10':'3–4 / 10');
  const summary=wd.querySelector('summary')?.innerText||'';
  const vertMatch=summary.match(/([0-9,]+–[0-9,]+ m vert)/);
  let elevation=day===0?(desc.match(/weekly ([0-9,]+–[0-9,]+ m ascent target)/i)||[])[1]||'Part of weekly ascent target':day===3&&/uphill/i.test(desc)?'Uphill reps; use terrain and effort':'No separate target';
