@@ -355,8 +355,17 @@ function plannedForDay(iso){
   '2026-12-18':{title:'Recovery check · no run prescribed',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Coach adjustment: hold the planned run. Reassess illness symptoms, energy, back soreness and calf tightness. No make-up mileage. If not fully recovered, continue resting and seek medical advice if unusual fatigue persists.'},
   '2026-12-20':{title:'Long run held · recovery first',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Coach adjustment: do not attempt the planned long run while recovering from illness and after the unusually difficult 4 km test run. Reassess before restarting; no make-up miles. Return only after symptoms have resolved and energy is back to normal, with a short easy test run rather than a long run.'}
  };
+ const raceWeek={
+  '2027-03-16':{title:'Easy aerobic run',kind:'Run',distance:'8 km',pace:'Conversational; effort-led',hr:'Z1–Z2 (≤148 bpm)',rpe:'2–3 / 10',elevation:'—',detail:'Easy aerobic run. Keep it relaxed and conversational; no extra mileage.'},
+  '2027-03-17':{title:'10K sharpening session',kind:'Run',distance:'6 km',pace:'Controlled 10K effort for the repetitions; effort-led',hr:'Easy portions Z1–Z2; reps controlled, not all-out',rpe:'3–4 / 10',elevation:'—',detail:'6 km total including warm-up and cool-down. Complete 3 × 2 minutes at controlled 10K effort, with 2 minutes easy jogging between repetitions. Finish feeling fresh, not worked. If carrying fatigue, run easy throughout.'},
+  '2027-03-18':{title:'Light upper body and mobility only',kind:'Gym',distance:'—',pace:'—',hr:'—',rpe:'2–3 / 10',elevation:'—',detail:'No heavy lower-body strength. Optional short, light upper-body and mobility session only. Avoid soreness-inducing leg work before the race.'},
+  '2027-03-19':{title:'Full rest · pre-race',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1 / 10',elevation:'—',detail:'Full rest before race day. Optional gentle walking only; no running, gym or make-up mileage.'},
+  '2027-03-20':{title:'10K race · fast course',kind:'Run',distance:'10 km',pace:'Race effort; run to feel and conditions',hr:'Race effort; no training-zone cap',rpe:'9–10 / 10',elevation:'—',detail:'10 km road race on the fast course. Race hard if healthy and well recovered. Log the progressive easy warm-up and cool-down separately from the 10 km race distance.'},
+  '2027-03-21':{title:'Very easy recovery run',kind:'Run',distance:'6–8 km',pace:'Very easy; conversational',hr:'Z1–low Z2',rpe:'2 / 10',elevation:'—',detail:'Optional 6–8 km very easy recovery only if legs feel comfortable. Shorten to 5–6 km or rest if soreness or fatigue is more than mild. This replaces the weekend long run; do not make up the missed 28 km elsewhere.'}
+ };
  let p;
- if(illnessRecovery[iso])p=illnessRecovery[iso];
+ if(raceWeek[iso])p=raceWeek[iso];
+ else if(illnessRecovery[iso])p=illnessRecovery[iso];
  else if(iso==='2026-12-12')p={title:'Long trail run · moved from Sunday',kind:'Run',distance:'18 km',pace:'Terrain-dependent; no fixed pace',hr:'Z1–Z2 (≤150 bpm)',rpe:'3–4 / 10',elevation:'Contribute to weekly 400–500 m ascent target',detail:'One-off schedule change for this week: complete the planned 18 km long trail run on Saturday instead of Sunday. Stay conversational in Z1–Z2 (≤150 bpm), hike steep climbs and practise fuelling. The 400–500 m ascent target is weekly, not an individual-run quota.'};
  else if(iso==='2026-12-13')p={title:'Rest and recover',kind:'Rest',distance:'—',pace:'—',hr:'—',rpe:'1–2 / 10',elevation:'—',detail:'Long run moved to Saturday this week. Rest day; optional gentle walking or mobility. No make-up miles.'};
  else p=basePlannedForDay(iso);
